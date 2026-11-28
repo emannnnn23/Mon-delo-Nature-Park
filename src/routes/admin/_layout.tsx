@@ -10,6 +10,7 @@ import { adminContext } from "~/admin/context";
 import { AdminListSkeleton } from "~/admin/components/AdminListSkeleton";
 import { AdminSpinner } from "~/admin/components/AdminSpinner";
 import { isAdminListPath } from "~/admin/lib/listRoutes";
+import { skipSearchOnlyRevalidation } from "~/admin/lib/revalidate";
 import { AdminErrorPage } from "~/admin/pages/AdminErrorPage";
 import { AdminUnavailablePage } from "~/admin/pages/AdminUnavailablePage";
 import { AdminLayout } from "~/admin/layouts/AdminLayout";
@@ -80,6 +81,13 @@ const adminGuard: Route.ClientMiddlewareFunction = async (
 };
 
 export const clientMiddleware: Route.ClientMiddlewareFunction[] = [adminGuard];
+
+// Without this the layout's loader (and the pages loaded under it) would run
+// again for every change of the query string, such as a gallery filter or a
+// tab, which swaps the page for the loading skeleton and drops what the owner
+// has typed. Anything else (a new page, a form submission, Retry) revalidates
+// as usual.
+export const shouldRevalidate = skipSearchOnlyRevalidation;
 
 // Client-only: no `loader`, so nothing here is prerendered. This loader exists
 // to hand the guard's result to the layout (and so that errors thrown by the

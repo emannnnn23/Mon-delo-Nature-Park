@@ -22,7 +22,7 @@ import {
 } from "../hooks/useUnsavedChanges";
 import { AdminListSkeleton } from "../components/AdminListSkeleton";
 import { focusPageHeading } from "../lib/focusPageHeading";
-import { isAdminListPath } from "../lib/listRoutes";
+import { showsListSkeleton } from "../lib/listRoutes";
 import { ADMIN_NAV } from "../nav";
 
 type AdminLayoutProps = {
@@ -160,7 +160,7 @@ export function AdminLayout({ email }: AdminLayoutProps) {
   const navigation = useNavigation();
   const loadingList =
     navigation.state === "loading" &&
-    isAdminListPath(navigation.location.pathname);
+    showsListSkeleton(pathname, navigation.location.pathname);
   // The skeleton replaces the page the owner was on, taking their focus with
   // it. When the next page arrives, put focus on its heading rather than
   // leaving it at the start of the document.

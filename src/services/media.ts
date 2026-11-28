@@ -108,18 +108,48 @@ function storageSlug(alt: string): string {
 }
 
 /**
+ * The `media` row stored for a base path: the row, null when there is none,
+ * or "unknown" when the question could not be answered.
+ */
+async function findCommittedRow(
+  basePath: string,
+): Promise<MediaRow | null | "unknown"> {
+  try {
+    const { data, error } = await client()
+      .from("media")
+      .select("*")
+      .eq("storage_base_path", basePath);
+    if (error) return "unknown";
+    return data?.[0] ?? null;
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
  * Prepares a chosen photo in the browser (several widths, WebP, no EXIF or GPS)
  * and stores it: every size goes to the `media` bucket, then one `media` row
  * points at them. If anything fails, files already uploaded are removed again
  * and a friendly AdminError is thrown. `onProgress(done, total)` is called
- * before the first size and after each one.
+ * before the first size and after each one. Aborting `signal` stops it before
+ * the next size or the row (error code `CANCELLED`) and clears what was stored.
+ *
+ * Files are never removed once the row may exist: if saving the row fails
+ * with an answer that does not say whether it was committed (a dropped
+ * connection), the row is looked up first. A row that is there is returned;
+ * when that cannot be checked the files are left (harmless) rather than
+ * deleted from under a saved photo.
  */
 export async function uploadImage(
   file: File,
   altText: string,
   purpose: "cover" | "gallery",
   onProgress?: (done: number, total: number) => void,
+  signal?: AbortSignal,
 ): Promise<MediaRow> {
+  const cancelled = () =>
+    new AdminError("CANCELLED", "The upload was cancelled.");
+  if (signal?.aborted) throw cancelled();
   const alt = altText.trim();
   if (alt === "") {
     throw new AdminError(
@@ -151,6 +181,8 @@ export async function uploadImage(
   }
 
   const uploaded: string[] = [];
+  // Set just before the row is written: from then on it may exist.
+  let basePath: string | null = null;
   try {
     const dims = { width: bitmap.width, height: bitmap.height };
     const sized = validateImageFile(file, purpose, dims);
@@ -164,6 +196,7 @@ export async function uploadImage(
 
     onProgress?.(0, widths.length);
     for (const [index, width] of widths.entries()) {
+      if (signal?.aborted) throw cancelled();
       let encoded: Awaited<ReturnType<typeof encodeVariant>>;
       try {
         encoded = await encodeVariant(bitmap, width);
@@ -205,11 +238,13 @@ export async function uploadImage(
       onProgress?.(index + 1, widths.length);
     }
 
+    if (signal?.aborted) throw cancelled();
+    basePath = `${year}/${slug}-${id}`;
     const row = await run(
       supabase
         .from("media")
         .insert({
-          storage_base_path: `${year}/${slug}-${id}`,
+          storage_base_path: basePath,
           alt_text: alt,
           width: dims.width,
           height: dims.height,
@@ -224,7 +259,19 @@ export async function uploadImage(
     if (!row) throw await explainNoRows();
     return row;
   } catch (e) {
-    await removeObjects(uploaded);
+    if (basePath !== null) {
+      // The row may have been saved even though the answer was an error.
+      const found = await findCommittedRow(basePath);
+      if (found === "unknown") {
+        console.error("Could not tell whether the photo was saved", e);
+      } else if (found !== null) {
+        return found;
+      } else {
+        await removeObjects(uploaded);
+      }
+    } else {
+      await removeObjects(uploaded);
+    }
     throw e instanceof AdminError ? e : toFriendlyError(e, { entity: ENTITY });
   } finally {
     bitmap.close?.();

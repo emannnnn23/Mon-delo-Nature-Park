@@ -282,6 +282,84 @@ describe("uploadImage", () => {
     expect(fake.state.removed).toEqual([fake.state.uploads.map((u) => u.path)]);
   });
 
+  describe("when the row insert fails", () => {
+    const checkCall = () =>
+      fake.state.calls.find((c) => c.table === "media" && c.op === "eq");
+
+    it("keeps the files and returns the row when it was in fact saved", async () => {
+      // The insert answered with a network error, but the row is there.
+      queue("media", fail("NETWORK"), ok([mediaRow()]));
+      const result = await uploadImage(jpeg(), "Blue lagoon", "gallery");
+      expect(result).toEqual(mediaRow());
+      expect(fake.state.removed).toEqual([]);
+      expect(checkCall()?.args[0]).toBe("storage_base_path");
+    });
+
+    it("keeps the files when it cannot tell whether the row was saved", async () => {
+      queue("media", fail("NETWORK"), fail("NETWORK"));
+      await expect(
+        uploadImage(jpeg(), "Blue lagoon", "gallery"),
+      ).rejects.toBeInstanceOf(AdminError);
+      expect(fake.state.removed).toEqual([]);
+    });
+
+    it("removes the files when the row is not there", async () => {
+      queue("media", fail("NETWORK"), ok([]));
+      await expect(
+        uploadImage(jpeg(), "Blue lagoon", "gallery"),
+      ).rejects.toBeInstanceOf(AdminError);
+      expect(fake.state.removed).toEqual([
+        fake.state.uploads.map((u) => u.path),
+      ]);
+    });
+
+    it("does not look for a row when a file upload failed first", async () => {
+      fake.state.uploadResults = [
+        { error: null },
+        { error: { message: "boom", statusCode: "500" } },
+      ];
+      await expect(
+        uploadImage(jpeg(), "Blue lagoon", "gallery"),
+      ).rejects.toBeInstanceOf(AdminError);
+      expect(checkCall()).toBeUndefined();
+      expect(fake.state.removed).toHaveLength(1);
+    });
+  });
+
+  describe("cancelling", () => {
+    it("stops between sizes, removes what was uploaded and saves no row", async () => {
+      const controller = new AbortController();
+      const attempt = uploadImage(
+        jpeg(),
+        "Blue lagoon",
+        "gallery",
+        (done) => {
+          if (done === 1) controller.abort();
+        },
+        controller.signal,
+      );
+      await expect(attempt).rejects.toMatchObject({ code: "CANCELLED" });
+      expect(fake.state.uploads).toHaveLength(1);
+      expect(fake.state.removed).toEqual([[fake.state.uploads[0].path]]);
+      expect(insertCall()).toBeUndefined();
+    });
+
+    it("does not start when already cancelled", async () => {
+      const controller = new AbortController();
+      controller.abort();
+      await expect(
+        uploadImage(
+          jpeg(),
+          "Blue lagoon",
+          "gallery",
+          undefined,
+          controller.signal,
+        ),
+      ).rejects.toMatchObject({ code: "CANCELLED" });
+      expect(fake.state.uploads).toHaveLength(0);
+    });
+  });
+
   it("re-encodes a too-large width once at lower quality", async () => {
     const big = new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], {
       type: "image/webp",

@@ -109,7 +109,9 @@ describe("GalleryPage", () => {
     );
     for (const item of images) {
       expect(
-        screen.getByRole("button", { name: item.image.alt }),
+        screen.getByRole("button", {
+          name: new RegExp(`^Open photo:\\s*${item.image.alt}$`),
+        }),
       ).toBeInTheDocument();
     }
   });
@@ -120,8 +122,12 @@ describe("GalleryPage", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.queryByRole("button", { name: "Photo a" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Photo b" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Open photo:\s*Photo a$/ }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /^Open photo:\s*Photo b$/ }),
+    ).toBeInTheDocument();
   });
 
   it("filters by the Gardens chip and records it in the URL", async () => {
@@ -136,15 +142,37 @@ describe("GalleryPage", () => {
       "aria-pressed",
       "false",
     );
-    expect(screen.getByRole("button", { name: "Photo b" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Photo c" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Photo a" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Photo d" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /^Open photo:\s*Photo b$/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Open photo:\s*Photo c$/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Open photo:\s*Photo a$/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^Open photo:\s*Photo d$/ }),
+    ).toBeNull();
     expect(screen.getByTestId("search")).toHaveTextContent("?category=gardens");
 
     await user.click(screen.getByRole("button", { name: "All" }));
     expect(screen.getByTestId("search")).toBeEmptyDOMElement();
-    expect(screen.getByRole("button", { name: "Photo a" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Open photo:\s*Photo a$/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("hints that each photo opens a viewer: a visible icon and 'Open photo' in the name", () => {
+    renderGallery();
+    const button = screen.getByRole("button", {
+      name: /^Open photo:\s*Photo a$/,
+    });
+    const icon = button.querySelector("svg");
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveAttribute("aria-hidden", "true");
+    // The words are read by screen readers but not shown; the icon is.
+    expect(within(button).getByText(/open photo/i)).toHaveClass("sr-only");
   });
 
   it("shows captions under the images", () => {
@@ -155,7 +183,9 @@ describe("GalleryPage", () => {
   it("opens the lightbox from an image and returns focus on Escape", async () => {
     const user = userEvent.setup();
     renderGallery();
-    const opener = screen.getByRole("button", { name: "Photo a" });
+    const opener = screen.getByRole("button", {
+      name: /^Open photo:\s*Photo a$/,
+    });
     await user.click(opener);
 
     const dialog = screen.getByRole("dialog", { name: "Image viewer" });
@@ -249,6 +279,18 @@ describe("Lightbox", () => {
     expect(opener).toHaveFocus();
   });
 
+  it("makes the page behind it inert while open, and releases it on close", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={null} />);
+    const opener = screen.getByRole("button", { name: "Open viewer" });
+    await user.click(opener);
+    expect(opener.closest("[inert]")).not.toBeNull();
+    expect(screen.getByRole("dialog").closest("[inert]")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(document.querySelector("[inert]")).toBeNull();
+    expect(opener).toHaveFocus();
+  });
+
   it("navigates with ArrowLeft and ArrowRight", async () => {
     const user = userEvent.setup();
     render(<Harness start={1} />);
@@ -329,10 +371,14 @@ describe("hydration and URL params", () => {
       within(container).getByRole("button", { name: "Gardens" }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(
-      within(container).queryByRole("button", { name: "Photo a" }),
+      within(container).queryByRole("button", {
+        name: /^Open photo:\s*Photo a$/,
+      }),
     ).toBeNull();
     expect(
-      within(container).getByRole("button", { name: "Photo b" }),
+      within(container).getByRole("button", {
+        name: /^Open photo:\s*Photo b$/,
+      }),
     ).toBeTruthy();
 
     await act(async () => root.unmount());
@@ -357,7 +403,9 @@ describe("Sample tags", () => {
   it("marks sample photos in the gallery grid only", () => {
     renderGallery("/gallery", [sample, images[0]]);
     expect(screen.getAllByText("Sample")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Photo s" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Open photo:\s*Photo s$/ }),
+    ).toBeInTheDocument();
   });
 
   it("marks sample photos in the homepage mosaic", () => {
@@ -393,7 +441,9 @@ describe("Lightbox wiring", () => {
         />
       </MemoryRouter>,
     );
-    const opener = screen.getByRole("button", { name: "Photo y" });
+    const opener = screen.getByRole("button", {
+      name: /^Open photo:\s*Photo y$/,
+    });
     await user.click(opener);
     const dialog = screen.getByRole("dialog", { name: "Image viewer" });
     expect(within(dialog).getByText("2 / 2")).toBeInTheDocument();
@@ -422,7 +472,9 @@ describe("Lightbox wiring", () => {
         <GalleryTestimonialsBand {...props} galleryImages={images} />
       </MemoryRouter>,
     );
-    await user.click(screen.getByRole("button", { name: "Photo c" }));
+    await user.click(
+      screen.getByRole("button", { name: /^Open photo:\s*Photo c$/ }),
+    );
     expect(
       within(screen.getByRole("dialog")).getByText("3 / 4"),
     ).toBeInTheDocument();

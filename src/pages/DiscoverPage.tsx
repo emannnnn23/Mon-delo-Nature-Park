@@ -38,6 +38,7 @@ export function DiscoverPage({
         <div className="bg-ivory-50 py-14 md:py-20">
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <ul
+              role="list"
               aria-label="Attractions"
               className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8 lg:grid-cols-3"
             >
@@ -58,7 +59,10 @@ export function DiscoverPage({
         >
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <SectionHeading id="experiences-title" title="Experiences" />
-            <ul className="mt-10 grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 xl:grid-cols-4">
+            <ul
+              role="list"
+              className="mt-10 grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 xl:grid-cols-4"
+            >
               {experiences.map((experience) => (
                 <li key={experience.id}>
                   <ExperienceCard attraction={experience} />

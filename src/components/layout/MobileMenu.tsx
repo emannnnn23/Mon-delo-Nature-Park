@@ -84,7 +84,7 @@ export function MobileMenu({
         </div>
 
         <nav aria-label="Mobile" className="mt-6 flex-1 overflow-y-auto">
-          <ul className="flex flex-col">
+          <ul role="list" className="flex flex-col">
             {NAV_LINKS.map(({ to, label }) => (
               <li key={to} className="border-b border-ivory-50/10">
                 <NavLink

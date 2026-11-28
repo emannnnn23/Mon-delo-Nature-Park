@@ -55,7 +55,7 @@ export function SiteFooter({ settings, year }: SiteFooterProps) {
             aria-label="Footer"
             className="lg:border-l lg:border-ivory-50/15 lg:px-8"
           >
-            <ul className="flex flex-wrap gap-x-6 lg:flex-col">
+            <ul role="list" className="flex flex-wrap gap-x-6 lg:flex-col">
               {NAV_LINKS.map(({ to, label }) => (
                 <li key={to}>
                   <Link to={to} className={linkClass}>
@@ -109,7 +109,7 @@ export function SiteFooter({ settings, year }: SiteFooterProps) {
               </Button>
             ) : null}
             {socialLinks.length > 0 ? (
-              <ul className="mt-2 flex gap-2">
+              <ul role="list" className="mt-2 flex gap-2">
                 {socialLinks.map(({ key, label, Icon }) => (
                   <li key={key}>
                     <a

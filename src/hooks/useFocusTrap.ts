@@ -50,6 +50,33 @@ function isTabbable(el: HTMLElement, noLayout: boolean): boolean {
   return el.checkVisibility?.({ visibilityProperty: true }) ?? true;
 }
 
+/**
+ * Marks everything outside `container` inert (not focusable, not clickable,
+ * hidden from assistive technology): for each ancestor up to <body>, all of
+ * its other children. Returns the elements it changed, so only those are
+ * restored; one that was already inert stays so.
+ */
+function makeBackgroundInert(container: HTMLElement): HTMLElement[] {
+  const changed: HTMLElement[] = [];
+  let node: HTMLElement = container;
+  while (node.parentElement) {
+    const parent: HTMLElement = node.parentElement;
+    for (const sibling of Array.from(parent.children)) {
+      if (
+        sibling !== node &&
+        sibling instanceof HTMLElement &&
+        !sibling.hasAttribute("inert")
+      ) {
+        sibling.setAttribute("inert", "");
+        changed.push(sibling);
+      }
+    }
+    if (parent === document.body) break;
+    node = parent;
+  }
+  return changed;
+}
+
 type FocusTrapOptions = {
   /** Focused when the trap activates. Defaults to nothing. */
   initialFocusRef?: RefObject<HTMLElement | null>;
@@ -62,8 +89,8 @@ type FocusTrapOptions = {
 
 /**
  * Modal behaviour for a dialog: while `active`, Tab and Shift+Tab cycle inside
- * `containerRef`, Escape calls `onEscape`, body scroll is locked, and focus
- * returns to the opener on release.
+ * `containerRef`, Escape calls `onEscape`, body scroll is locked, the rest of
+ * the page is inert, and focus returns to the opener on release.
  */
 export function useFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
@@ -85,6 +112,8 @@ export function useFocusTrap(
         : null);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const dialog = containerRef.current;
+    const inerted = dialog ? makeBackgroundInert(dialog) : [];
     initialFocusRef?.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -126,6 +155,8 @@ export function useFocusTrap(
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
+      // Before focusing the opener, which sits in the inert background.
+      for (const element of inerted) element.removeAttribute("inert");
       returnTo?.focus();
     };
   }, [active, containerRef, initialFocusRef, returnFocusRef]);

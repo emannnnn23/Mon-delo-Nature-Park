@@ -546,6 +546,47 @@ describe("Gallery and testimonials band", () => {
     expect(screen.getByText(/Second quote text\./)).toBeInTheDocument();
   });
 
+  it("has a visible Pause button that stops auto-advance, and Play resumes it", () => {
+    mockReducedMotion(false);
+    vi.useFakeTimers();
+    renderHome({ testimonials: twoTestimonials });
+    const pause = screen.getByRole("button", { name: /pause/i });
+    expect(pause).toHaveTextContent("Pause");
+
+    fireEvent.click(pause);
+    act(() => {
+      vi.advanceTimersByTime(15000);
+    });
+    expect(screen.getByText(/First quote text\./)).toBeInTheDocument();
+    const play = screen.getByRole("button", { name: /play/i });
+    expect(play).toHaveTextContent("Play");
+    // Paused by the visitor, the review changes only when asked to.
+    expect(
+      screen.getByText(/First quote text\./).closest("figure"),
+    ).toHaveAttribute("aria-live", "polite");
+
+    fireEvent.click(play);
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    expect(screen.getByText(/Second quote text\./)).toBeInTheDocument();
+  });
+
+  it("offers no Pause button when nothing moves by itself", () => {
+    mockReducedMotion(true);
+    const { unmount } = renderHome({ testimonials: twoTestimonials });
+    expect(
+      screen.queryByRole("button", { name: /pause|play/i }),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    mockReducedMotion(false);
+    renderHome({ testimonials: [twoTestimonials[0]] });
+    expect(
+      screen.queryByRole("button", { name: /pause|play/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("does not auto-advance under reduced motion and is then a polite live region", () => {
     mockReducedMotion(true);
     vi.useFakeTimers();

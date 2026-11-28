@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { MemoryRouter, createRoutesStub } from "react-router";
+import { Link, MemoryRouter, Outlet, createRoutesStub } from "react-router";
 import { placeholders } from "../../content/placeholders";
 import type { Announcement, SiteSettings } from "../../types/content";
 import { AnnouncementStrip } from "./AnnouncementStrip";
@@ -52,6 +52,34 @@ describe("SiteHeader", () => {
     expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveAttribute(
       "aria-current",
     );
+  });
+
+  it("pulls the page up under the bar only over a hero (overHero)", () => {
+    const { unmount } = inRouter(<SiteHeader overHero parkName={PARK} />);
+    expect(screen.getByRole("banner")).toHaveClass("-mb-20");
+    unmount();
+    inRouter(<SiteHeader overHero={false} parkName={PARK} />);
+    expect(screen.getByRole("banner")).not.toHaveClass("-mb-20");
+  });
+
+  it("passes overHero from the layout to the header", () => {
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => (
+          <PublicLayout
+            settings={settings}
+            announcement={null}
+            overHero
+            year={2031}
+          >
+            <p>page</p>
+          </PublicLayout>
+        ),
+      },
+    ]);
+    render(<Stub />);
+    expect(screen.getByRole("banner")).toHaveClass("-mb-20");
   });
 
   it("is a dark surface", () => {
@@ -318,6 +346,32 @@ describe("PublicLayout", () => {
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
   });
 
+  it("gives the skip link a two-tone focus ring that shows on the header and on the page", () => {
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => (
+          <PublicLayout
+            settings={settings}
+            announcement={null}
+            overHero={false}
+            year={2031}
+          >
+            <p>page</p>
+          </PublicLayout>
+        ),
+      },
+    ]);
+    render(<Stub />);
+    const skip = screen.getByRole("link", { name: "Skip to content" });
+    // Dark inner ring (ink) and light outer ring (ivory), as box shadows.
+    expect(skip.className).toContain(
+      "focus-visible:shadow-[0_0_0_2px_var(--color-ink-900),0_0_0_5px_var(--color-ivory-50)]",
+    );
+    // A transparent outline stays for forced-colours mode.
+    expect(skip).toHaveClass("focus-visible:outline-transparent");
+  });
+
   it("passes the park name from settings to the header and the footer", () => {
     const Stub = createRoutesStub([
       {
@@ -342,5 +396,130 @@ describe("PublicLayout", () => {
       screen.getByText("© 2031 Mondelos Eco Park. All rights reserved."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Nature Park/i)).toBeNull();
+  });
+
+  function renderLayout(overHero = false) {
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => (
+          <PublicLayout
+            settings={settings}
+            announcement={null}
+            overHero={overHero}
+            year={2031}
+          >
+            <p>page</p>
+          </PublicLayout>
+        ),
+      },
+    ]);
+    return render(<Stub />);
+  }
+
+  it("marks the header, the footer and the menu dialog as dark surfaces", async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    expect(screen.getByRole("banner")).toHaveAttribute("data-surface", "dark");
+    expect(screen.getByRole("contentinfo")).toHaveAttribute(
+      "data-surface",
+      "dark",
+    );
+    expect(screen.getByRole("main")).not.toHaveAttribute("data-surface");
+    await user.click(screen.getByRole("button", { name: /open menu/i }));
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-surface", "dark");
+  });
+
+  it("makes the page behind the mobile menu inert while it is open", async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    const button = screen.getByRole("button", { name: /open menu/i });
+    await user.click(button);
+
+    const main = screen.getByRole("main", { hidden: true });
+    expect(main).toHaveAttribute("inert");
+    expect(screen.getByRole("contentinfo", { hidden: true })).toHaveAttribute(
+      "inert",
+    );
+    expect(screen.getByRole("dialog").closest("[inert]")).toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(document.querySelector("[inert]")).toBeNull();
+    expect(button).toHaveFocus();
+  });
+});
+
+describe("PublicLayout: focus after navigation", () => {
+  function renderSite(withHeading = true) {
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => (
+          <PublicLayout
+            settings={settings}
+            announcement={null}
+            overHero={false}
+            year={2031}
+          >
+            <Outlet />
+          </PublicLayout>
+        ),
+        children: [
+          {
+            index: true,
+            Component: () => (
+              <>
+                <h1>Welcome</h1>
+                <Link to="/about">Go to about</Link>
+                <Link to="/plain">Go to plain</Link>
+                <Link to="/about#team">Go to team</Link>
+                <Link to="/?tab=2">Same page</Link>
+              </>
+            ),
+          },
+          {
+            path: "about",
+            Component: () => (
+              <>
+                {withHeading ? <h1>About us</h1> : null}
+                <Link to="/">Back</Link>
+              </>
+            ),
+          },
+          { path: "plain", Component: () => <p>No heading here</p> },
+        ],
+      },
+    ]);
+    return render(<Stub />);
+  }
+
+  it("leaves focus alone on the first load", async () => {
+    renderSite();
+    await screen.findByRole("heading", { name: "Welcome" });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("moves focus to the new page's h1 after a client-side navigation", async () => {
+    const user = userEvent.setup();
+    renderSite();
+    await user.click(await screen.findByRole("link", { name: "Go to about" }));
+    const heading = await screen.findByRole("heading", { name: "About us" });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("falls back to the main landmark when the page has no h1", async () => {
+    const user = userEvent.setup();
+    renderSite();
+    await user.click(await screen.findByRole("link", { name: "Go to plain" }));
+    await screen.findByText("No heading here");
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
+  });
+
+  it("does not steal focus when only the query string changes", async () => {
+    const user = userEvent.setup();
+    renderSite();
+    const link = await screen.findByRole("link", { name: "Same page" });
+    await user.click(link);
+    expect(link).toHaveFocus();
   });
 });

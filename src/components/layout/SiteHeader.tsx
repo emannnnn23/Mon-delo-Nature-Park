@@ -44,7 +44,7 @@ export function SiteHeader({ overHero, parkName }: SiteHeaderProps) {
         </Link>
 
         <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-8">
+          <ul role="list" className="flex items-center gap-8">
             {NAV_LINKS.map(({ to, label }) => (
               <li key={to}>
                 <NavLink

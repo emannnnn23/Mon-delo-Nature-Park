@@ -4,6 +4,8 @@ import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
 type FieldProps = {
   label: string;
   name: string;
+  /** Id of the control; defaults to one made from the name. */
+  id?: string;
   error?: string;
   /** Helper text under the control, linked with aria-describedby. */
   hint?: string;
@@ -23,11 +25,13 @@ const CONTROL =
 /**
  * Labelled form control. The label is always visible; a required field is
  * marked with an asterisk and the `required` attribute; an error is linked
- * with aria-describedby and flagged with aria-invalid.
+ * with aria-describedby and flagged with aria-invalid. The error text is not
+ * a live region: the form announces all errors once in its summary.
  */
 export function Field({
   label,
   name,
+  id: idProp,
   error,
   hint,
   required = false,
@@ -36,7 +40,7 @@ export function Field({
   ...controlProps
 }: FieldProps) {
   const uid = useId();
-  const id = `${uid}-${name}`;
+  const id = idProp ?? `${uid}-${name}`;
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   const describedBy =
@@ -75,7 +79,7 @@ export function Field({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="mt-1.5 text-sm text-red-700">
+        <p id={errorId} className="mt-1.5 text-sm text-red-700">
           {error}
         </p>
       ) : null}

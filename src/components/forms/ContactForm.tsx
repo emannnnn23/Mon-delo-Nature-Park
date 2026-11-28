@@ -1,5 +1,5 @@
 import { Send } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import {
@@ -59,7 +59,10 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
   const mountedAt = useRef<number | null>(null);
   const submittingRef = useRef(false);
   const statusRef = useRef<HTMLDivElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
+  const uid = useId();
+  const fieldId = (name: FieldName) => `${uid}-${name}`;
 
   // `elapsedMs` is the time since the form first rendered in the browser. It is
   // set in an effect so server rendering and hydration stay identical.
@@ -78,6 +81,13 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
       statusRef.current?.focus();
     }
   }, [status]);
+
+  // A failed submit moves focus to the error summary, which links to each
+  // field. `errors` is a new object on every failed submit, so this also
+  // re-runs when the same fields fail again.
+  useEffect(() => {
+    if (Object.keys(errors).length > 0) summaryRef.current?.focus();
+  }, [errors]);
 
   const elapsedMs = () => {
     mountedAt.current ??= Date.now();
@@ -110,10 +120,6 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
       }
       setErrors(next);
       setStatus("idle");
-      const first = FIELD_ORDER.find((key) => next[key]);
-      if (first) {
-        (form.elements.namedItem(first) as HTMLElement | null)?.focus();
-      }
       return;
     }
 
@@ -151,6 +157,7 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
 
   const isSending = status === "sending";
   const messageTooLong = messageLength > MESSAGE_MAX_LENGTH;
+  const errorFields = FIELD_ORDER.filter((key) => errors[key]);
   const outcomeText =
     status === "ok" || status === "rate_limited" || status === "error"
       ? MESSAGES[status]
@@ -164,11 +171,40 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
       aria-busy={isSending}
       className="relative grid gap-5"
     >
+      {errorFields.length > 0 ? (
+        <div
+          ref={summaryRef}
+          role="alert"
+          tabIndex={-1}
+          className="rounded-xl border border-red-700 bg-white p-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900"
+        >
+          <p className="font-semibold text-red-700">
+            Please fix the following to send your message:
+          </p>
+          <ul role="list" className="mt-2 list-disc space-y-1 pl-5 text-sm">
+            {errorFields.map((key) => (
+              <li key={key}>
+                <a
+                  href={`#${fieldId(key)}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    document.getElementById(fieldId(key))?.focus();
+                  }}
+                  className="font-medium text-red-700 underline"
+                >
+                  {errors[key]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <p className="text-sm text-ink-600">* required</p>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           label="Full name"
           name="fullName"
+          id={fieldId("fullName")}
           required
           autoComplete="name"
           maxLength={100}
@@ -177,6 +213,7 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
         <Field
           label="Email"
           name="email"
+          id={fieldId("email")}
           type="email"
           required
           autoComplete="email"
@@ -189,6 +226,7 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
         <Field
           label="Phone (optional)"
           name="phone"
+          id={fieldId("phone")}
           type="tel"
           autoComplete="tel"
           inputMode="tel"
@@ -198,6 +236,7 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
         <Field
           label="Subject"
           name="subject"
+          id={fieldId("subject")}
           required
           maxLength={150}
           error={errors.subject}
@@ -206,6 +245,7 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
       <Field
         label="Message"
         name="message"
+        id={fieldId("message")}
         multiline
         required
         // No maxLength: the browser would cut text silently. The count below

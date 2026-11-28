@@ -27,4 +27,11 @@ export default tseslint.config(
   },
   jsxA11y.flatConfigs.recommended,
   reactHooks.configs.flat.recommended,
+  {
+    // Tailwind's reset removes list bullets, and Safari with VoiceOver then
+    // stops announcing a list. The explicit role is deliberate there.
+    rules: {
+      "jsx-a11y/no-redundant-roles": ["error", { ul: ["list"], ol: ["list"] }],
+    },
+  },
 );

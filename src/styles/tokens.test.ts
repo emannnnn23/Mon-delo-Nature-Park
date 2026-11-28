@@ -60,4 +60,20 @@ describe("design tokens", () => {
     const ratio = contrastRatio(hexOf(fg), hexOf(bg));
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
+
+  // The skip link shows a two-tone ring: a dark inner ring that stands out
+  // against the ivory page and a light outer ring against the forest header.
+  // Every colour it sits next to needs 3:1 (WCAG 2.2 non-text contrast).
+  const ringPairs: [string, string][] = [
+    ["ink-900", "gold-500"],
+    ["ink-900", "ivory-50"],
+    ["ivory-50", "forest-900"],
+    ["ivory-50", "ink-900"],
+  ];
+  it.each(ringPairs)(
+    "skip link ring: %s against %s is at least 3:1",
+    (a, b) => {
+      expect(contrastRatio(hexOf(a), hexOf(b))).toBeGreaterThanOrEqual(3);
+    },
+  );
 });

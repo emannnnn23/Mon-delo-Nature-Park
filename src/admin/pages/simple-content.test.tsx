@@ -426,6 +426,43 @@ describe("AnnouncementsPage", () => {
     expect(chipOf("Draft notice")).toHaveTextContent("Unpublished");
   });
 
+  describe("status chips over time", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("turns Scheduled into Live and Live into Ended without a reload", () => {
+      vi.useFakeTimers({ now: new Date("2030-01-01T00:00:00Z") });
+      const soon = announcement("5", {
+        title: "Opens soon",
+        starts_at: "2030-01-01T00:01:30Z",
+        ends_at: "2030-01-01T00:03:00Z",
+      });
+      renderPage(<AnnouncementsPage announcements={[soon]} />);
+      expect(chipOf("Opens soon")).toHaveTextContent("Scheduled");
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(chipOf("Opens soon")).toHaveTextContent("Scheduled");
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(chipOf("Opens soon")).toHaveTextContent("Live");
+      act(() => {
+        vi.advanceTimersByTime(120_000);
+      });
+      expect(chipOf("Opens soon")).toHaveTextContent("Ended");
+    });
+
+    it("stops the timer when the page goes away", () => {
+      vi.useFakeTimers({ now: new Date("2030-01-01T00:00:00Z") });
+      const { unmount } = renderPage(
+        <AnnouncementsPage announcements={[live]} />,
+      );
+      const before = vi.getTimerCount();
+      unmount();
+      expect(vi.getTimerCount()).toBeLessThan(before);
+    });
+  });
+
   it("lists the newest start first and offers no reordering", () => {
     renderPage(<AnnouncementsPage announcements={[ended, live, scheduled]} />);
     const titles = screen
@@ -487,6 +524,42 @@ describe("AnnouncementsPage", () => {
         "Add both a link label and a link, or leave both empty.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("clears the paired link error when either link field changes", async () => {
+    renderPage(<AnnouncementsPage announcements={[]} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add announcement" }),
+    );
+    await userEvent.type(field("Title"), "Trail closed");
+    await userEvent.type(field(/^Link label/), "Read more");
+    await userEvent.click(
+      within(dialog()).getByRole("button", { name: "Save" }),
+    );
+    expect(field(/^Link(?! label)/)).toBeInvalid();
+    // Clearing the label settles the pair, so the link's message goes too.
+    await userEvent.clear(field(/^Link label/));
+    expect(field(/^Link(?! label)/)).not.toBeInvalid();
+  });
+
+  it("clears the end-date error when the start changes", async () => {
+    renderPage(<AnnouncementsPage announcements={[]} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add announcement" }),
+    );
+    await userEvent.type(field("Title"), "Trail closed");
+    fireEvent.change(field(/^Starts/), {
+      target: { value: "2030-05-02T10:00" },
+    });
+    fireEvent.change(field(/^Ends/), { target: { value: "2030-05-01T10:00" } });
+    await userEvent.click(
+      within(dialog()).getByRole("button", { name: "Save" }),
+    );
+    expect(field(/^Ends/)).toBeInvalid();
+    fireEvent.change(field(/^Starts/), {
+      target: { value: "2030-04-01T10:00" },
+    });
+    expect(field(/^Ends/)).not.toBeInvalid();
   });
 
   it("saves the times as ISO timestamps and starts switched off", async () => {

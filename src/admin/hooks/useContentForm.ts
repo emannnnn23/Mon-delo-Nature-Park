@@ -41,6 +41,12 @@ type Options<V, D, F extends string> = {
   onDirtyChange?: (dirty: boolean) => void;
   /** Called after a successful save, to close the dialog. */
   onSaved: () => void;
+  /**
+   * Fields whose messages depend on another field: changing the key field
+   * also clears the messages of the fields listed for it (for example a link
+   * label and its address, or a start and an end).
+   */
+  related?: Partial<Record<keyof V, (keyof V)[]>>;
 };
 
 export type ContentForm<V, F extends string> = {
@@ -75,6 +81,7 @@ export function useContentForm<V extends object, D, F extends string>({
   entity,
   onDirtyChange,
   onSaved,
+  related,
 }: Options<V, D, F>): ContentForm<V, F> {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<Partial<Record<F, string>>>({});
@@ -92,8 +99,10 @@ export function useContentForm<V extends object, D, F extends string>({
   // The newest starting values: a new announcement's start time is "now", so
   // a discard should start from the current moment, not from when it opened.
   const latestInitial = useRef(initial);
+  const relatedRef = useRef(related);
   useEffect(() => {
     latestInitial.current = initial;
+    relatedRef.current = related;
   });
   const isDirty = useMemo(
     () => JSON.stringify(values) !== startingPoint,
@@ -118,9 +127,13 @@ export function useContentForm<V extends object, D, F extends string>({
 
   const setField = useCallback(<K extends keyof V>(field: K, value: V[K]) => {
     setValues((cur) => ({ ...cur, [field]: value }));
-    setErrors((cur) =>
-      cur[field as unknown as F] ? { ...cur, [field]: undefined } : cur,
-    );
+    const cleared = [field, ...(relatedRef.current?.[field] ?? [])];
+    setErrors((cur) => {
+      if (!cleared.some((f) => cur[f as unknown as F])) return cur;
+      const next = { ...cur };
+      for (const f of cleared) delete next[f as unknown as F];
+      return next;
+    });
   }, []);
 
   function dropDraft() {

@@ -80,6 +80,14 @@ export function AnnouncementDialog({
       entity: "announcement",
       onDirtyChange,
       onSaved: onClose,
+      // The link label and address are checked as a pair, and an end against
+      // its start, so changing one settles the other's message.
+      related: {
+        linkLabel: ["linkHref"],
+        linkHref: ["linkLabel"],
+        startsAt: ["endsAt"],
+        endsAt: ["startsAt"],
+      },
     },
   );
   const { values, errors, setField } = form;

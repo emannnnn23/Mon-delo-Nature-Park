@@ -26,6 +26,8 @@ type AnnouncementRow = Row<"announcements">;
 
 type AnnouncementsPageProps = { announcements: AnnouncementRow[] };
 
+const STATUS_REFRESH_MS = 60_000;
+
 const CHIP =
   "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold";
 
@@ -98,6 +100,13 @@ export function AnnouncementsPage({
   useEffect(() => {
     if (message) messageRef.current?.focus();
   }, [message]);
+
+  // Scheduled, Live and Ended turn over as time passes, so look again every
+  // minute rather than only when the list changes.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), STATUS_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   function change(update: (cur: AnnouncementRow[]) => AnnouncementRow[]) {
     setItems((cur) => sortAnnouncements(update(cur)));

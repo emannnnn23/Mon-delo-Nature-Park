@@ -56,6 +56,40 @@ describe.skipIf(!built)("build output", () => {
     }
   });
 
+  describe("header before the page is ready", () => {
+    const headerClasses = (file: string) => {
+      const match = read(file).match(/<header\b[^>]*class="([^"]*)"/);
+      if (!match) throw new Error(`${file}: no <header> with a class`);
+      return match[1].split(/\s+/);
+    };
+
+    it("is not sticky and transparent together on any page, so it cannot float unreadable over the page", () => {
+      for (const file of htmlFiles()) {
+        if (file === "__spa-fallback.html") continue;
+        const classes = headerClasses(file);
+        expect(
+          classes.includes("sticky") && classes.includes("bg-transparent"),
+          file,
+        ).toBe(false);
+      }
+    });
+
+    it("scrolls away with the hero on the home page", () => {
+      const classes = headerClasses("index.html");
+      expect(classes).not.toContain("sticky");
+      expect(classes).toContain("bg-transparent");
+      expect(classes).toContain("-mb-20");
+    });
+
+    it("is sticky and solid from the start on the other pages", () => {
+      for (const file of ["gallery/index.html", join("404", "index.html")]) {
+        const classes = headerClasses(file);
+        expect(classes, file).toContain("sticky");
+        expect(classes, file).toContain("bg-forest-900");
+      }
+    });
+  });
+
   it("writes only absolute og:image URLs", () => {
     for (const file of htmlFiles()) {
       for (const m of read(file).matchAll(

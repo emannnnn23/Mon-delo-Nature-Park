@@ -1,6 +1,7 @@
 import { ArrowRight, Menu } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, NavLink } from "react-router";
+import { useHydrated } from "../../hooks/useHydrated";
 import { useScrolled } from "../../hooks/useScrolled";
 import { displayParkName } from "../../lib/siteName";
 import { Button } from "../common/Button";
@@ -18,9 +19,14 @@ type SiteHeaderProps = {
 };
 
 /**
- * Sticky top bar. Over a hero it is transparent until the page scrolls;
- * everywhere else it is solid forest. The bar is 5rem tall: the hero page pulls
- * its content up by the same amount so the hero sits behind it.
+ * Top bar, 5rem tall. Everywhere but over a hero it is sticky and solid forest
+ * from the first paint. Over a hero it is transparent, pulled up by its own
+ * height so the hero sits behind it, and sticky only once the page is
+ * hydrated: until then (the pre-rendered markup and the hydration render, which
+ * must match) it is positioned in the flow and scrolls away with the hero. A
+ * sticky transparent bar would float over the ivory page below the hero with
+ * ivory text, and nothing could turn it solid before scripts run. Once
+ * hydrated it is transparent at the top and turns solid when the page scrolls.
  */
 export function SiteHeader({
   overHero,
@@ -28,14 +34,18 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const parkName = displayParkName(parkNameSetting);
   const scrolled = useScrolled(24);
+  const hydrated = useHydrated();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const solid = !overHero || scrolled;
+  // Same footprint either way (in flow, 5rem tall, pulled up by the same
+  // amount), so becoming sticky moves nothing.
+  const position = !overHero || hydrated ? "sticky top-0" : "relative";
 
   return (
     <header
       data-surface="dark"
-      className={`sticky top-0 z-40 h-20 text-ivory-50 transition-colors duration-300 ${
+      className={`${position} z-40 h-20 text-ivory-50 transition-colors duration-300 ${
         overHero ? "-mb-20" : ""
       } ${solid ? "bg-forest-900 shadow-[0_1px_0_0_rgb(248_245_236/0.08)]" : "bg-transparent"}`}
     >

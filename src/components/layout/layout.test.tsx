@@ -1,6 +1,15 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot, type Root } from "react-dom/client";
 import { Link, MemoryRouter, Outlet, createRoutesStub } from "react-router";
 import { placeholders } from "../../content/placeholders";
 import type { Announcement, SiteSettings } from "../../types/content";
@@ -92,6 +101,102 @@ describe("SiteHeader", () => {
   it("is a dark surface", () => {
     inRouter(<SiteHeader overHero parkName={PARK} />);
     expect(screen.getByRole("banner")).toHaveAttribute("data-surface", "dark");
+  });
+});
+
+describe("SiteHeader before the page is ready", () => {
+  const header = (overHero: boolean) => (
+    <MemoryRouter>
+      <SiteHeader overHero={overHero} parkName={PARK} />
+    </MemoryRouter>
+  );
+  const banner = (html: string) => {
+    const match = html.match(/<header\b[^>]*class="([^"]*)"/);
+    if (!match) throw new Error("no header in the markup");
+    return match[1].split(/\s+/);
+  };
+
+  it("is not sticky over the hero in the pre-rendered markup, so it scrolls away with the hero", () => {
+    const classes = banner(renderToString(header(true)));
+    expect(classes).not.toContain("sticky");
+    expect(classes).toContain("relative");
+    // Same footprint as the sticky bar: 5rem tall, pulled up under the hero.
+    expect(classes).toContain("h-20");
+    expect(classes).toContain("-mb-20");
+    expect(classes).toContain("bg-transparent");
+  });
+
+  it("is sticky and solid from the start on every other page", () => {
+    const classes = banner(renderToString(header(false)));
+    expect(classes).toContain("sticky");
+    expect(classes).toContain("bg-forest-900");
+    expect(classes).not.toContain("bg-transparent");
+    expect(classes).not.toContain("-mb-20");
+  });
+
+  it("is never both sticky and transparent in the pre-rendered markup", () => {
+    for (const overHero of [true, false]) {
+      const classes = banner(renderToString(header(overHero)));
+      expect(
+        classes.includes("sticky") && classes.includes("bg-transparent"),
+      ).toBe(false);
+    }
+  });
+
+  it("hydrates over the hero without a mismatch, then becomes sticky and transparent", async () => {
+    const html = renderToString(header(true));
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.append(container);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    let root!: Root;
+    await act(async () => {
+      root = hydrateRoot(container, header(true));
+    });
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+
+    const bar = within(container).getByRole("banner");
+    expect(bar).toHaveClass("sticky", "bg-transparent", "-mb-20");
+    expect(bar).not.toHaveClass("relative");
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("switches to the solid bar after hydration when the page was already scrolled", async () => {
+    const html = renderToString(header(true));
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.append(container);
+    vi.stubGlobal("scrollY", 300);
+    let root!: Root;
+    await act(async () => {
+      root = hydrateRoot(container, header(true));
+    });
+    expect(within(container).getByRole("banner")).toHaveClass(
+      "sticky",
+      "bg-forest-900",
+    );
+    expect(within(container).getByRole("banner")).not.toHaveClass(
+      "bg-transparent",
+    );
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it("stays transparent at the top and turns solid once scrolled, once it is ready", () => {
+    inRouter(<SiteHeader overHero parkName={PARK} />);
+    const bar = screen.getByRole("banner");
+    expect(bar).toHaveClass("sticky", "bg-transparent");
+    vi.stubGlobal("scrollY", 100);
+    fireEvent.scroll(window);
+    expect(bar).toHaveClass("bg-forest-900");
+    expect(bar).not.toHaveClass("bg-transparent");
+    vi.stubGlobal("scrollY", 0);
+    fireEvent.scroll(window);
+    expect(bar).toHaveClass("bg-transparent");
+    vi.unstubAllGlobals();
   });
 });
 

@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
@@ -161,6 +168,40 @@ describe("FocalPointPicker", () => {
   });
 });
 
+describe("MediaUploader cancelling", () => {
+  it("cancels the running upload and still reports the photos that finished when it goes away", async () => {
+    const first = row("one", "first photo");
+    let signalSeen: AbortSignal | undefined;
+    vi.mocked(uploadImage)
+      .mockResolvedValueOnce(first)
+      .mockImplementationOnce(
+        async (_f, _a, _p, _cb, signal) =>
+          new Promise((_resolve, reject) => {
+            signalSeen = signal;
+            signal?.addEventListener("abort", () =>
+              reject(new AdminError("CANCELLED", "The upload was cancelled.")),
+            );
+          }),
+      );
+    const onUploaded = vi.fn();
+    const { unmount } = render(
+      <MediaUploader purpose="gallery" multiple onUploaded={onUploaded} />,
+    );
+    await user().upload(screen.getByLabelText("Choose photos"), [
+      jpeg("a.jpg"),
+      jpeg("b.jpg"),
+    ]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Upload photos" }),
+    );
+    await waitFor(() => expect(signalSeen).toBeDefined());
+    expect(signalSeen?.aborted).toBe(false);
+    unmount();
+    expect(signalSeen?.aborted).toBe(true);
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith([first]));
+  });
+});
+
 describe("MediaUploader", () => {
   it("pre-fills the description from the file name and uploads", async () => {
     const saved = row("new", "blue lagoon view");
@@ -181,6 +222,7 @@ describe("MediaUploader", () => {
       "blue lagoon view",
       "gallery",
       expect.any(Function),
+      expect.any(AbortSignal),
     );
     expect(onUploaded).toHaveBeenCalledWith([saved]);
     expect(await screen.findByText("1 photo uploaded.")).toBeInTheDocument();

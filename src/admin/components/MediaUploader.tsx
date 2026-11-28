@@ -76,6 +76,7 @@ export function MediaUploader({
   const nextId = useRef(1);
   const focusInvalid = useRef(false);
   const busyRef = useRef(onBusyChange);
+  const controllerRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const inputId = useId();
 
@@ -85,6 +86,14 @@ export function MediaUploader({
   useEffect(() => {
     busyRef.current?.(uploading);
   }, [uploading]);
+
+  // Closing the uploader while it works cancels what is left: the photo in
+  // progress is cleaned up and the ones not started are skipped.
+  useEffect(() => {
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    return () => controller.abort();
+  }, []);
 
   // After a refused upload, move to the first description that needs filling.
   useEffect(() => {
@@ -162,7 +171,9 @@ export function MediaUploader({
     setUploading(true);
     setSummary("");
     const uploaded: MediaRow[] = [];
+    const signal = controllerRef.current?.signal;
     for (const item of ready) {
+      if (signal?.aborted) break;
       patch(item.id, { uploadError: null, progress: { done: 0, total: 1 } });
       try {
         const row = await uploadImage(
@@ -170,6 +181,7 @@ export function MediaUploader({
           item.alt,
           purpose,
           (done, total) => patch(item.id, { progress: { done, total } }),
+          signal,
         );
         uploaded.push(row);
         setItems((cur) => cur.filter((i) => i.id !== item.id));

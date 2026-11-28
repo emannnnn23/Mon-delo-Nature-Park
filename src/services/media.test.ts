@@ -38,6 +38,7 @@ const fake = vi.hoisted(() => {
       "delete",
       "eq",
       "order",
+      "range",
       "single",
     ]) {
       b[op] = (...args: unknown[]) => {
@@ -433,21 +434,66 @@ describe("updateMedia", () => {
 });
 
 describe("listMedia", () => {
-  it("lists newest first", async () => {
+  const many = (count: number, from = 0) =>
+    Array.from({ length: count }, (_, i) => mediaRow({ id: `m${from + i}` }));
+  const ranges = () =>
+    fake.state.calls.filter((c) => c.op === "range").map((c) => c.args);
+
+  it("lists newest first, with a stable tie-break", async () => {
     const rows = [mediaRow()];
     queue("media", ok(rows));
     await expect(listMedia()).resolves.toEqual(rows);
-    expect(fake.state.calls.find((c) => c.op === "order")?.args).toEqual([
-      "created_at",
-      { ascending: false },
+    expect(
+      fake.state.calls.filter((c) => c.op === "order").map((c) => c.args),
+    ).toEqual([["created_at", { ascending: false }], ["id"]]);
+  });
+
+  it("asks for an explicit first page and stops after a short one", async () => {
+    queue("media", ok(many(3)));
+    await listMedia();
+    expect(ranges()).toEqual([[0, 499]]);
+  });
+
+  it("keeps fetching pages so a library over the API row cap is never cut", async () => {
+    const first = many(500);
+    const second = many(500, 500);
+    const third = many(120, 1000);
+    queue("media", ok(first), ok(second), ok(third));
+    const all = await listMedia();
+    expect(ranges()).toEqual([
+      [0, 499],
+      [500, 999],
+      [1000, 1499],
+    ]);
+    expect(all).toHaveLength(1120);
+    expect(all.map((r) => r.id)).toEqual([
+      ...first.map((r) => r.id),
+      ...second.map((r) => r.id),
+      ...third.map((r) => r.id),
     ]);
   });
 
-  it("maps errors through the friendly layer", async () => {
+  it("ends after an empty page when the count is an exact multiple of the page size", async () => {
+    queue("media", ok(many(500)), ok([]));
+    await expect(listMedia()).resolves.toHaveLength(500);
+    expect(ranges()).toEqual([
+      [0, 499],
+      [500, 999],
+    ]);
+  });
+
+  it("returns an empty list for an empty library", async () => {
+    queue("media", ok([]));
+    await expect(listMedia()).resolves.toEqual([]);
+  });
+
+  it("maps errors through the friendly layer, even on a later page", async () => {
     queue("media", fail("42501"));
     await expect(listMedia()).rejects.toMatchObject({
       friendly: expect.stringContaining("session has expired"),
     });
+    queue("media", ok(many(500)), fail("XX000"));
+    await expect(listMedia()).rejects.toBeInstanceOf(AdminError);
   });
 });
 

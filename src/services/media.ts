@@ -231,14 +231,34 @@ export async function uploadImage(
   }
 }
 
-/** Every photo in the library, newest first. */
+/**
+ * Rows asked for per request. The API returns at most 1000 rows however many
+ * are asked for (`max_rows`), so a single unbounded query would cut a larger
+ * library without saying so. Stay under that cap.
+ */
+const MEDIA_PAGE_SIZE = 500;
+
+/**
+ * Every photo in the library, newest first. Read in pages (`range`) until a
+ * short page comes back, so no photo is lost to the API row cap. The whole
+ * library is returned because every caller needs all of it: the media page
+ * shows it, and the photo pickers must resolve any chosen photo by id.
+ */
 export async function listMedia(): Promise<MediaRow[]> {
-  const rows = await run(
-    client().from("media").select("*").order("created_at", {
-      ascending: false,
-    }),
-  );
-  return rows ?? [];
+  const all: MediaRow[] = [];
+  for (let from = 0; ; from += MEDIA_PAGE_SIZE) {
+    const page = await run(
+      client()
+        .from("media")
+        .select("*")
+        .order("created_at", { ascending: false })
+        // `id` makes the order total, so pages never overlap or skip a row.
+        .order("id")
+        .range(from, from + MEDIA_PAGE_SIZE - 1),
+    );
+    all.push(...(page ?? []));
+    if (!page || page.length < MEDIA_PAGE_SIZE) return all;
+  }
 }
 
 /** Changes a photo's description or focal point. Only what is passed changes. */

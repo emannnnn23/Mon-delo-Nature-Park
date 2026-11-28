@@ -322,6 +322,10 @@ describe("admin skeleton: navigation", () => {
 
     await act(async () => slow.release(null));
     await waitFor(() => expect(rows()).toHaveLength(0));
+    // The old page and its focus are gone: focus goes to the new page's heading.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Page faqs" })).toHaveFocus(),
+    );
   });
 
   it("shows it for a filter change on the same list (messages?status=)", async () => {
@@ -339,6 +343,11 @@ describe("admin skeleton: navigation", () => {
     await waitFor(() => expect(rows()).toHaveLength(3));
     await act(async () => second.release(null));
     await waitFor(() => expect(rows()).toHaveLength(0));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "Page messages" }),
+      ).toHaveFocus(),
+    );
   });
 
   it("shows it for a move inside a section (pages/home to pages/about)", async () => {
@@ -418,6 +427,8 @@ describe("admin skeleton: retry", () => {
       "Something went wrong. Please try again.",
     );
     expect(rows()).toHaveLength(0);
+    // The error heading takes focus as soon as the panel appears.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(rows()).toHaveLength(3));
@@ -428,6 +439,30 @@ describe("admin skeleton: retry", () => {
       await screen.findByRole("heading", { name: "Loaded" }),
     ).toBeInTheDocument();
     expect(rows()).toHaveLength(0);
+    // After the skeleton swap, focus is on the page heading, not the document start.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Loaded" })).toHaveFocus(),
+    );
+  });
+
+  it("puts focus back on the error heading when a retry fails again", async () => {
+    const Stub = createRoutesStub([
+      {
+        path: "/admin/faqs",
+        loader: () => {
+          throw new Error("offline");
+        },
+        Component: () => <h1>Loaded</h1>,
+        ErrorBoundary: FaqsBoundary,
+      },
+    ]);
+    render(<Stub initialEntries={["/admin/faqs"]} />);
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 })).toHaveFocus(),
+    );
   });
 
   it("keeps the panel (Retry disabled) when a form route is retried", async () => {

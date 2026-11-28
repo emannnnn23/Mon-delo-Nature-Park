@@ -13,7 +13,12 @@ import { isAdminListPath } from "~/admin/lib/listRoutes";
 import { AdminErrorPage } from "~/admin/pages/AdminErrorPage";
 import { AdminUnavailablePage } from "~/admin/pages/AdminUnavailablePage";
 import { AdminLayout } from "~/admin/layouts/AdminLayout";
-import { getAdminStatus, getSessionEmail, signOut } from "~/services/auth";
+import {
+  getAdminStatus,
+  getSessionEmail,
+  signOut,
+  signedInRecently,
+} from "~/services/auth";
 import type { Route } from "./+types/_layout";
 
 export function meta() {
@@ -48,11 +53,13 @@ const adminGuard: Route.ClientMiddlewareFunction = async (
   }
 
   if (status === "expired") {
-    // The server ended or revoked the session: say so, not "no access".
+    // The server ended or revoked the session: say so, not "no access". Just
+    // after a sign-in that cannot be true, so say the check failed instead.
+    const reason = signedInRecently() ? "unconfirmed" : "expired";
     await signOut();
     const { pathname } = new URL(request.url);
     throw redirect(
-      `/admin/login?reason=expired&next=${encodeURIComponent(pathname)}`,
+      `/admin/login?reason=${reason}&next=${encodeURIComponent(pathname)}`,
     );
   }
 

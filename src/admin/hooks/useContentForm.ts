@@ -130,9 +130,9 @@ export function useContentForm<V extends object, D, F extends string>({
     const cleared = [field, ...(relatedRef.current?.[field] ?? [])];
     setErrors((cur) => {
       if (!cleared.some((f) => cur[f as unknown as F])) return cur;
-      const next = { ...cur };
-      for (const f of cleared) delete next[f as unknown as F];
-      return next;
+      return Object.fromEntries(
+        Object.entries(cur).filter(([f]) => !cleared.some((c) => c === f)),
+      ) as Partial<Record<F, string>>;
     });
   }, []);
 

@@ -100,6 +100,24 @@ describe("fromDateTimeLocal", () => {
     expect(fromDateTimeLocal("soon")).toBeNaN();
     expect(fromDateTimeLocal("2026-13-45T99:99")).toBeNaN();
   });
+
+  it("rejects a date that does not exist instead of rolling it over", () => {
+    expect(fromDateTimeLocal("2026-02-30T10:00")).toBeNaN();
+    expect(fromDateTimeLocal("2026-04-31T10:00")).toBeNaN();
+    expect(fromDateTimeLocal("2027-02-29T10:00")).toBeNaN();
+    expect(fromDateTimeLocal("2026-12-01T24:00")).toBeNaN();
+    expect(fromDateTimeLocal("2026-12-01T09:60")).toBeNaN();
+    expect(fromDateTimeLocal("2026-12-01T09:00:60")).toBeNaN();
+  });
+
+  it("accepts the last day of a month and a leap day", () => {
+    expect(fromDateTimeLocal("2026-04-30T23:59")).toBe(
+      Date.parse("2026-04-30T15:59:00Z"),
+    );
+    expect(fromDateTimeLocal("2028-02-29T10:00")).toBe(
+      Date.parse("2028-02-29T02:00:00Z"),
+    );
+  });
 });
 
 describe("test time zone", () => {

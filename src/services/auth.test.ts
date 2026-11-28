@@ -5,6 +5,7 @@ import {
   getSessionEmail,
   isAuthConfigured,
   signIn,
+  signedInRecently,
   signOut,
   subscribeToSignOut,
 } from "./auth";
@@ -137,6 +138,34 @@ describe("signIn", () => {
       ok: false,
       message: "The admin isn't configured on this site yet.",
     });
+  });
+});
+
+describe("signedInRecently", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is true just after a successful sign-in, then false once it has been a while", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-28T10:00:00Z") });
+    fakeClient();
+    await signIn("a@b.co", "pw");
+    expect(signedInRecently()).toBe(true);
+    vi.advanceTimersByTime(29_000);
+    expect(signedInRecently()).toBe(true);
+    vi.advanceTimersByTime(2_000);
+    expect(signedInRecently()).toBe(false);
+  });
+
+  it("is false after a failed sign-in or a sign-out", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-28T10:00:00Z") });
+    fakeClient({
+      signInResult: { error: { code: "invalid_credentials", message: "x" } },
+    });
+    await signIn("a@b.co", "wrong");
+    expect(signedInRecently()).toBe(false);
+    fakeClient();
+    await signIn("a@b.co", "pw");
+    await signOut();
+    expect(signedInRecently()).toBe(false);
   });
 });
 

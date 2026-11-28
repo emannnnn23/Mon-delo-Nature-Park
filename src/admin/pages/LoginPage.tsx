@@ -10,6 +10,10 @@ const NOTICES: Record<string, string> = {
   // Supabase cannot say why a session ended (expired, revoked, or signed out
   // in another tab), so the copy does not claim a cause.
   expired: "You’ve been signed out. Please sign in again.",
+  // A fresh sign-in the database turned away straight away: it did not run
+  // out, the check itself failed.
+  unconfirmed:
+    "We couldn’t confirm your admin access right now. Please try again in a few minutes.",
   "not-admin":
     "This account doesn’t have access to the admin. Please sign in with an admin account.",
 };

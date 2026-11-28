@@ -36,6 +36,16 @@ function signInMessage(code: string | undefined): string {
   }
 }
 
+// When the last sign-in succeeded. If the very next access check says the
+// session has "ended", it did not run out: the database is failing closed.
+const RECENT_SIGN_IN_MS = 30_000;
+let lastSignInAt: number | null = null;
+
+/** True for a short while after a successful sign-in on this device. */
+export function signedInRecently(): boolean {
+  return lastSignInAt !== null && Date.now() - lastSignInAt < RECENT_SIGN_IN_MS;
+}
+
 /** Never returns a raw Supabase message: those can leak internals. */
 export async function signIn(
   email: string,
@@ -43,6 +53,7 @@ export async function signIn(
 ): Promise<SignInResult> {
   const supabase = getSupabase();
   if (!supabase) return { ok: false, message: NOT_CONFIGURED };
+  lastSignInAt = null;
   try {
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
@@ -57,6 +68,7 @@ export async function signIn(
           : {}),
       };
     }
+    lastSignInAt = Date.now();
     return { ok: true };
   } catch {
     return {
@@ -79,6 +91,7 @@ export async function signOut(): Promise<void> {
   const supabase = getSupabase();
   if (!supabase) return;
   signingOut += 1;
+  lastSignInAt = null;
   try {
     await supabase.auth.signOut({ scope: "local" });
   } catch {

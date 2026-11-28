@@ -202,7 +202,10 @@ describe("GalleryPage tabs", () => {
       .map((t) => t.getAttribute("aria-controls"));
     expect(new Set(ids).size).toBe(2);
     for (const id of ids) {
-      expect(document.getElementById(id!)).toHaveAttribute("role", "tabpanel");
+      expect(document.getElementById(id ?? "")).toHaveAttribute(
+        "role",
+        "tabpanel",
+      );
     }
   });
 

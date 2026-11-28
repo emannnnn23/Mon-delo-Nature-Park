@@ -16,6 +16,7 @@ import {
   isAuthConfigured,
   signIn,
   signOut,
+  signedInRecently,
   subscribeToSignOut,
 } from "~/services/auth";
 
@@ -30,6 +31,7 @@ vi.mock("~/services/auth", () => ({
   isAuthConfigured: vi.fn(),
   signIn: vi.fn(),
   signOut: vi.fn(),
+  signedInRecently: vi.fn(),
   subscribeToSignOut: vi.fn(),
 }));
 
@@ -74,6 +76,7 @@ beforeEach(() => {
   vi.mocked(getSessionEmail).mockResolvedValue("owner@mondelos.test");
   vi.mocked(isAuthConfigured).mockReturnValue(true);
   vi.mocked(signOut).mockResolvedValue(undefined);
+  vi.mocked(signedInRecently).mockReturnValue(false);
   vi.mocked(subscribeToSignOut).mockImplementation((cb) => {
     signedOutListener = cb;
     return () => {
@@ -115,6 +118,17 @@ describe("admin layout guard (clientMiddleware)", () => {
     expect(signOut).toHaveBeenCalledTimes(1);
     expect((thrown as Response).headers.get("Location")).toBe(
       "/admin/login?reason=expired&next=%2Fadmin%2Fattractions",
+    );
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("says it could not confirm access, not that the owner was signed out, when a fresh sign-in is refused at once", async () => {
+    vi.mocked(getAdminStatus).mockResolvedValue("expired");
+    vi.mocked(signedInRecently).mockReturnValue(true);
+    const { thrown, next } = await runGuard("/admin/attractions");
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect((thrown as Response).headers.get("Location")).toBe(
+      "/admin/login?reason=unconfirmed&next=%2Fadmin%2Fattractions",
     );
     expect(next).not.toHaveBeenCalled();
   });
@@ -362,6 +376,16 @@ describe("guarded admin shell", () => {
       ).toBeInTheDocument();
       expect(signOut).not.toHaveBeenCalled();
       expect(childLoader).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers Sign out, so nobody is trapped when the check keeps failing", async () => {
+      const user = userEvent.setup();
+      renderAdmin("/admin/attractions");
+      await user.click(await screen.findByRole("button", { name: "Sign out" }));
+      expect(signOut).toHaveBeenCalledTimes(1);
+      expect(
+        await screen.findByText("Login page at /admin/login"),
+      ).toBeInTheDocument();
     });
 
     it("Retry goes on to the login page if the session turns out to be gone", async () => {

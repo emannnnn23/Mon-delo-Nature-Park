@@ -411,6 +411,17 @@ describe("MessagesPage", () => {
       expect([...query.keys()]).toEqual(["subject"]);
     });
 
+    it("turns line breaks and runs of spaces in the subject into single spaces", async () => {
+      const link = await openMessage({
+        email: "guest@example.com",
+        subject: "  Hello\r\nBcc: x@y.com \t  again\n",
+      });
+      const href = link.getAttribute("href") ?? "";
+      expect(href).not.toMatch(/%0[AD]/i);
+      const query = new URLSearchParams(href.split("?")[1]);
+      expect(query.get("subject")).toBe("Re: Hello Bcc: x@y.com again");
+    });
+
     it("cannot be turned into extra mail headers by an odd address", async () => {
       const link = await openMessage({ email: "a@b.com?bcc=x@y.com" });
       const href = link.getAttribute("href") ?? "";

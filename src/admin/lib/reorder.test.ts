@@ -83,6 +83,22 @@ describe("planMove", () => {
     expect(changes.every((c) => c.sort_order % 10 === 0)).toBe(true);
   });
 
+  it("costs one write per row on a first move among N tied rows, and none for rows already in place", () => {
+    // Every row holds 0, so every row gets a new number: N writes.
+    const tied = Array.from({ length: 6 }, (_, i) => row(`t${i}`, 0, i + 1));
+    expect(planMove(tied, tied[0], "down")).toHaveLength(6);
+    // The row that already holds its new number is left alone.
+    const partly = [
+      row("a", 10, 1),
+      row("b", 20, 2),
+      row("c", 20, 3),
+      row("d", 40, 4),
+    ];
+    const changes = planMove(partly, partly[0], "down");
+    expect(changes.map((c) => c.id)).toEqual(["a", "b", "c"]);
+    expect(changes.find((c) => c.id === "d")).toBeUndefined();
+  });
+
   it("never lists a row whose value does not change", () => {
     const rows = [row("a", 10, 1), row("b", 20, 2), row("c", 20, 3)];
     const changes = planMove(rows, rows[0], "down");

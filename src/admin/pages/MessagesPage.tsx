@@ -47,7 +47,9 @@ const ACTION =
  */
 export function replyHref(message: MessageRow): string {
   const address = encodeURIComponent(message.email).replace(/%40/g, "@");
-  const subject = encodeURIComponent(`Re: ${message.subject}`);
+  // One line: a line break would end the header and start another.
+  const oneLine = message.subject.replace(/\s+/g, " ").trim();
+  const subject = encodeURIComponent(`Re: ${oneLine}`);
   return `mailto:${address}?subject=${subject}`;
 }
 

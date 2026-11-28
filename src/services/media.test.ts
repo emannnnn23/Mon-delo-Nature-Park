@@ -522,26 +522,61 @@ describe("listMedia", () => {
     queue("media", ok(rows));
     await expect(listMedia()).resolves.toEqual(rows);
     expect(
-      fake.state.calls.filter((c) => c.op === "order").map((c) => c.args),
+      fake.state.calls
+        .filter((c) => c.op === "order")
+        .slice(0, 2)
+        .map((c) => c.args),
     ).toEqual([["created_at", { ascending: false }], ["id"]]);
   });
 
-  it("asks for an explicit first page and stops after a short one", async () => {
-    queue("media", ok(many(3)));
+  it("asks for an explicit first page and goes on until a page comes back empty", async () => {
+    queue("media", ok(many(3)), ok([]));
     await listMedia();
-    expect(ranges()).toEqual([[0, 499]]);
+    // A short page is not the end: the server may cap pages below what was asked.
+    expect(ranges()).toEqual([
+      [0, 499],
+      [3, 502],
+    ]);
+  });
+
+  it("follows a server that returns fewer rows per page than asked", async () => {
+    queue(
+      "media",
+      ok(many(100)),
+      ok(many(100, 100)),
+      ok(many(40, 200)),
+      ok([]),
+    );
+    const all = await listMedia();
+    expect(all).toHaveLength(240);
+    expect(ranges()).toEqual([
+      [0, 499],
+      [100, 599],
+      [200, 699],
+      [240, 739],
+    ]);
+  });
+
+  it("drops a photo that shows up twice, keeping the first", async () => {
+    const first = mediaRow({ id: "dup", alt_text: "first" });
+    const again = mediaRow({ id: "dup", alt_text: "again" });
+    queue("media", ok([first, mediaRow({ id: "other" })]), ok([again]), ok([]));
+    const all = await listMedia();
+    expect(all.map((r) => r.id)).toEqual(["dup", "other"]);
+    expect(all[0].alt_text).toBe("first");
   });
 
   it("keeps fetching pages so a library over the API row cap is never cut", async () => {
     const first = many(500);
     const second = many(500, 500);
     const third = many(120, 1000);
-    queue("media", ok(first), ok(second), ok(third));
+    queue("media", ok(first), ok(second), ok(third), ok([]));
     const all = await listMedia();
     expect(ranges()).toEqual([
       [0, 499],
       [500, 999],
       [1000, 1499],
+      [1120, 1619],
     ]);
     expect(all).toHaveLength(1120);
     expect(all.map((r) => r.id)).toEqual([

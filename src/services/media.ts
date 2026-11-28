@@ -287,13 +287,16 @@ const MEDIA_PAGE_SIZE = 500;
 
 /**
  * Every photo in the library, newest first. Read in pages (`range`) until a
- * short page comes back, so no photo is lost to the API row cap. The whole
- * library is returned because every caller needs all of it: the media page
- * shows it, and the photo pickers must resolve any chosen photo by id.
+ * page comes back empty: a short page is not the end, because the server may
+ * return fewer rows than asked for. The next page starts after the rows
+ * actually received. A photo added or removed while reading can shift a row
+ * into two pages, so each photo is kept once. The whole library is returned
+ * because every caller needs all of it: the media page shows it, and the photo
+ * pickers must resolve any chosen photo by id.
  */
 export async function listMedia(): Promise<MediaRow[]> {
-  const all: MediaRow[] = [];
-  for (let from = 0; ; from += MEDIA_PAGE_SIZE) {
+  const byId = new Map<string, MediaRow>();
+  for (let from = 0; ;) {
     const page = await run(
       client()
         .from("media")
@@ -303,8 +306,9 @@ export async function listMedia(): Promise<MediaRow[]> {
         .order("id")
         .range(from, from + MEDIA_PAGE_SIZE - 1),
     );
-    all.push(...(page ?? []));
-    if (!page || page.length < MEDIA_PAGE_SIZE) return all;
+    if (!page || page.length === 0) return [...byId.values()];
+    for (const row of page) if (!byId.has(row.id)) byId.set(row.id, row);
+    from += page.length;
   }
 }
 

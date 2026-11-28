@@ -39,6 +39,22 @@ export function toDateTimeLocal(iso: string): string {
   );
 }
 
+/** True when the digits of "YYYY-MM-DDTHH:MM[:SS]" name a day and time that exist. */
+function isRealDateTime(value: string): boolean {
+  const [year, month, day, hour, minute, second = 0] = value
+    .slice(0, 19)
+    .split(/[-T:]/)
+    .map(Number);
+  if (hour > 23 || minute > 59 || second > 59) return false;
+  // Date rolls 30 February over to 2 March: a real day comes back unchanged.
+  const check = new Date(Date.UTC(year, month - 1, day));
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day
+  );
+}
+
 const DATE_TIME_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
 
 /**
@@ -51,6 +67,7 @@ const DATE_TIME_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
 export function fromDateTimeLocal(value: string): number {
   if (value === "") return Number.NaN;
   if (!DATE_TIME_LOCAL.test(value)) return Date.parse(value);
+  if (!isRealDateTime(value)) return Number.NaN;
   // Add the seconds the input leaves out, then the Philippine offset.
   const withSeconds = value.length === 16 ? `${value}:00` : value;
   return Date.parse(`${withSeconds}+08:00`);

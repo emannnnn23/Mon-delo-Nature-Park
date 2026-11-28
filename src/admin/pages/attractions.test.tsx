@@ -189,8 +189,8 @@ describe("AttractionsListPage", () => {
     expect(second).toBeTruthy();
     expect(first).not.toBe(second);
     // Both ids point at a real panel; only the selected one is shown.
-    const firstPanel = document.getElementById(first!);
-    const secondPanel = document.getElementById(second!);
+    const firstPanel = document.getElementById(first ?? "");
+    const secondPanel = document.getElementById(second ?? "");
     expect(firstPanel).toHaveAttribute("role", "tabpanel");
     expect(secondPanel).toHaveAttribute("role", "tabpanel");
     expect(firstPanel).toBeVisible();
@@ -203,8 +203,8 @@ describe("AttractionsListPage", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(experiences).toHaveAttribute("aria-selected", "true");
     expect(experiences).toHaveFocus();
-    expect(document.getElementById(second!)).toBeVisible();
-    expect(document.getElementById(first!)).not.toBeVisible();
+    expect(document.getElementById(second ?? "")).toBeVisible();
+    expect(document.getElementById(first ?? "")).not.toBeVisible();
     await userEvent.keyboard("{ArrowLeft}");
     expect(attractions).toHaveFocus();
   });

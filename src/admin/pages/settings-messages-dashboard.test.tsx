@@ -99,6 +99,21 @@ function renderPage(page: React.ReactNode, entry = "/admin/page") {
 }
 
 describe("SettingsPage", () => {
+  it("puts focus on the field named in the address, so a dashboard link lands on it", async () => {
+    const Stub = createRoutesStub([
+      {
+        path: "/admin/settings",
+        Component: () => <SettingsPage settings={settings()} media={[]} />,
+      },
+    ]);
+    render(<Stub initialEntries={["/admin/settings#settings-openingHours"]} />);
+    expect(await screen.findByLabelText(/^Opening hours/)).toHaveFocus();
+    expect(screen.getByLabelText(/^Opening hours/)).toHaveAttribute(
+      "id",
+      "settings-openingHours",
+    );
+  });
+
   it("groups the fields and shows a single Save", () => {
     renderPage(<SettingsPage settings={settings()} media={[]} />);
     expect(
@@ -559,7 +574,7 @@ describe("DashboardPage", () => {
     const list = screen.getByRole("list", { name: "Still missing" });
     expect(
       within(list).getByRole("link", { name: "Phone number" }),
-    ).toHaveAttribute("href", "/admin/settings");
+    ).toHaveAttribute("href", "/admin/settings#settings-phone");
     expect(
       within(list).getByRole("link", { name: "Guest reviews" }),
     ).toHaveAttribute("href", "/admin/testimonials");
@@ -568,6 +583,36 @@ describe("DashboardPage", () => {
         name: "7 sample items still to confirm",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("points each missing contact item at its own field", () => {
+    renderPage(
+      <DashboardPage
+        data={{
+          ...data,
+          missing: [
+            "Phone number",
+            "Email address",
+            "Opening hours",
+            "Social media links",
+            "Google Maps listing link",
+            "Park photos",
+          ],
+        }}
+      />,
+    );
+    const list = screen.getByRole("list", { name: "Still missing" });
+    const href = (name: string) =>
+      within(list).getByRole("link", { name }).getAttribute("href");
+    expect(href("Email address")).toBe("/admin/settings#settings-email");
+    expect(href("Opening hours")).toBe("/admin/settings#settings-openingHours");
+    expect(href("Social media links")).toBe(
+      "/admin/settings#settings-facebookUrl",
+    );
+    expect(href("Google Maps listing link")).toBe(
+      "/admin/settings#settings-mapsListingUrl",
+    );
+    expect(href("Park photos")).toBe("/admin/gallery");
   });
 
   it("says so when nothing is missing", () => {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useLocation } from "react-router";
 
 import { CONTROL_CLASS, FormField } from "~/admin/components/FormField";
 import { ImagePicker } from "~/admin/components/ImagePicker";
@@ -129,6 +130,13 @@ export function SettingsPage({ settings, media }: SettingsPageProps) {
     if (message) messageRef.current?.focus();
   }, [message]);
 
+  // A link such as /admin/settings#settings-phone lands on that field.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash.length < 2) return;
+    document.getElementById(hash.slice(1))?.focus();
+  }, [hash]);
+
   useEffect(() => {
     if (errorTick === 0) return;
     formRef.current
@@ -196,6 +204,7 @@ export function SettingsPage({ settings, media }: SettingsPageProps) {
       optional={options.optional ?? true}
     >
       <input
+        id={`settings-${field}`}
         type={options.type ?? "text"}
         inputMode={options.inputMode}
         autoComplete={options.autoComplete}
@@ -295,6 +304,7 @@ export function SettingsPage({ settings, media }: SettingsPageProps) {
             optional
           >
             <textarea
+              id="settings-openingHours"
               rows={4}
               value={values.openingHours}
               onChange={(e) => setText("openingHours", e.target.value)}

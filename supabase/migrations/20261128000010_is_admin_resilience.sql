@@ -18,7 +18,8 @@
 --   - The whole body runs inside a block that turns insufficient_privilege
 --     into false. If the owner cannot read the auth tables, or cannot even use
 --     schema auth, admins are refused (not admin) instead of every request
---     failing. Public reads keep working.
+--     failing. Public reads keep working. Each such refusal is written to the
+--     server log at LOG level (never sent to the client).
 --
 -- Same signature, volatility, security, search_path and grants as before;
 -- only the language changes (sql to plpgsql). create or replace keeps the
@@ -83,6 +84,10 @@ begin
   );
 exception
   when insufficient_privilege then
+    -- LOG goes to the server log; clients get it only if they lower
+    -- client_min_messages themselves (PostgREST does not), so a lockout shows
+    -- up in the Postgres logs without reaching visitors.
+    raise log 'is_admin: insufficient_privilege (%), failing closed', sqlerrm;
     return false;
 end;
 $$;

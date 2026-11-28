@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 
 -- The park name drives the site header, page titles and the footer, and the
 -- tagline sits under it in the footer, so both have an upper length. Lengths
@@ -72,6 +72,12 @@ select throws_ok(
   'new row for relation "site_settings" violates check constraint "site_settings_tagline_max_length"',
   'a 161-character tagline is rejected'
 );
+select throws_ok(
+  $q$update public.site_settings set tagline = repeat('ñ', 161)$q$,
+  '23514',
+  'new row for relation "site_settings" violates check constraint "site_settings_tagline_max_length"',
+  'a 161-character tagline of two-byte characters is rejected'
+);
 select lives_ok(
   $q$update public.site_settings set tagline = null$q$,
   'an empty (null) tagline is accepted'
@@ -82,12 +88,14 @@ select tests.create_user('limits-admin@example.test', true) as a \gset
 select tests.authenticate_as(:'a');
 select throws_ok(
   $q$update public.site_settings set park_name = repeat('a', 81)$q$,
-  '23514', null,
+  '23514',
+  'new row for relation "site_settings" violates check constraint "site_settings_park_name_max_length"',
   'an admin cannot save an 81-character park name'
 );
 select throws_ok(
   $q$update public.site_settings set tagline = repeat('a', 161)$q$,
-  '23514', null,
+  '23514',
+  'new row for relation "site_settings" violates check constraint "site_settings_tagline_max_length"',
   'an admin cannot save a 161-character tagline'
 );
 select tests.reset_role();

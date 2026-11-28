@@ -195,6 +195,17 @@ describe("GalleryPage tabs", () => {
     expect(screen.getByTestId("where")).not.toHaveTextContent("tab=");
   });
 
+  it("gives each tab its own panel", () => {
+    renderGallery();
+    const ids = screen
+      .getAllByRole("tab")
+      .map((t) => t.getAttribute("aria-controls"));
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) {
+      expect(document.getElementById(id!)).toHaveAttribute("role", "tabpanel");
+    }
+  });
+
   it("opens on the categories tab for ?tab=categories", () => {
     renderGallery({ entry: "/admin/gallery?tab=categories" });
     expect(screen.getByRole("tab", { name: "Categories" })).toHaveAttribute(

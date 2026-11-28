@@ -4,7 +4,15 @@
  * is left (for example a name made only of symbols).
  */
 export function slugify(input: string, maxLength = 60): string {
-  const slug = input
+  return slugOrEmpty(input, maxLength) || "image";
+}
+
+/**
+ * Like `slugify`, but empty when nothing usable is left, for a web address the
+ * owner is asked to fill in rather than given a made-up one.
+ */
+export function slugOrEmpty(input: string, maxLength = 60): string {
+  return input
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -12,7 +20,6 @@ export function slugify(input: string, maxLength = 60): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, maxLength)
     .replace(/-+$/g, "");
-  return slug === "" ? "image" : slug;
 }
 
 const ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";

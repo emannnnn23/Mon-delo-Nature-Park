@@ -10,7 +10,7 @@ import {
 } from "~/lib/validation/gallery";
 import { toFriendlyError } from "~/services/admin/errors";
 import type { Row } from "~/types/db-helpers";
-import { slugify } from "~/utils/slug";
+import { slugOrEmpty } from "~/utils/slug";
 
 type CategoryRow = Row<"gallery_categories">;
 
@@ -29,7 +29,7 @@ type GalleryCategoryDialogProps = {
 
 /** A web address from a name, empty while there is no name yet. */
 function addressFor(name: string): string {
-  return name.trim() === "" ? "" : slugify(name, SLUG_MAX);
+  return slugOrEmpty(name, SLUG_MAX);
 }
 
 /**

@@ -467,7 +467,7 @@ export function GalleryPage({
               role="tab"
               id={`${uid}-tab-${t.id}`}
               aria-selected={selected}
-              aria-controls={`${uid}-panel`}
+              aria-controls={`${uid}-panel-${t.id}`}
               tabIndex={selected ? 0 : -1}
               onClick={() => selectTab(t.id)}
               onKeyDown={(e) => handleTabKey(e, index)}
@@ -483,9 +483,19 @@ export function GalleryPage({
         })}
       </div>
 
+      {/* Each tab controls its own panel; the one not selected stays empty. */}
+      {TABS.filter((t) => t.id !== tab).map((t) => (
+        <div
+          key={t.id}
+          role="tabpanel"
+          id={`${uid}-panel-${t.id}`}
+          aria-labelledby={`${uid}-tab-${t.id}`}
+          hidden
+        />
+      ))}
       <div
         role="tabpanel"
-        id={`${uid}-panel`}
+        id={`${uid}-panel-${tab}`}
         aria-labelledby={`${uid}-tab-${tab}`}
         className="mt-6"
       >

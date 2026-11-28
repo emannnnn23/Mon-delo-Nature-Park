@@ -184,7 +184,7 @@ export function AttractionsListPage({ rows }: AttractionsListPageProps) {
               role="tab"
               id={`${uid}-tab-${t.kind}`}
               aria-selected={selected}
-              aria-controls={`${uid}-panel`}
+              aria-controls={`${uid}-panel-${t.kind}`}
               tabIndex={selected ? 0 : -1}
               onClick={() => selectTab(t.kind)}
               onKeyDown={(e) => handleTabKey(e, index)}
@@ -200,9 +200,19 @@ export function AttractionsListPage({ rows }: AttractionsListPageProps) {
         })}
       </div>
 
+      {/* Each tab controls its own panel; the one not selected stays empty. */}
+      {TABS.filter((t) => t.kind !== kind).map((t) => (
+        <div
+          key={t.kind}
+          role="tabpanel"
+          id={`${uid}-panel-${t.kind}`}
+          aria-labelledby={`${uid}-tab-${t.kind}`}
+          hidden
+        />
+      ))}
       <div
         role="tabpanel"
-        id={`${uid}-panel`}
+        id={`${uid}-panel-${kind}`}
         aria-labelledby={`${uid}-tab-${kind}`}
         className="mt-6"
       >

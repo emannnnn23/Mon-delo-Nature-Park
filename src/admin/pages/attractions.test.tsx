@@ -179,6 +179,36 @@ describe("AttractionsListPage", () => {
     ).toHaveAttribute("href", "/admin/attractions/new?kind=experience");
   });
 
+  it("gives each tab its own panel and moves between tabs with the arrow keys", async () => {
+    renderList();
+    const attractions = screen.getByRole("tab", { name: "Attractions" });
+    const experiences = screen.getByRole("tab", { name: "Experiences" });
+    const first = attractions.getAttribute("aria-controls");
+    const second = experiences.getAttribute("aria-controls");
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(first).not.toBe(second);
+    // Both ids point at a real panel; only the selected one is shown.
+    const firstPanel = document.getElementById(first!);
+    const secondPanel = document.getElementById(second!);
+    expect(firstPanel).toHaveAttribute("role", "tabpanel");
+    expect(secondPanel).toHaveAttribute("role", "tabpanel");
+    expect(firstPanel).toBeVisible();
+    expect(secondPanel).not.toBeVisible();
+    expect(firstPanel).toHaveAttribute("aria-labelledby", attractions.id);
+    expect(attractions).toHaveAttribute("aria-selected", "true");
+    expect(experiences).toHaveAttribute("aria-selected", "false");
+
+    attractions.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(experiences).toHaveAttribute("aria-selected", "true");
+    expect(experiences).toHaveFocus();
+    expect(document.getElementById(second!)).toBeVisible();
+    expect(document.getElementById(first!)).not.toBeVisible();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(attractions).toHaveFocus();
+  });
+
   it("opens on the experiences tab for ?kind=experience", () => {
     renderList("/admin/attractions?kind=experience");
     expect(screen.getByRole("tab", { name: "Experiences" })).toHaveAttribute(
@@ -438,6 +468,16 @@ describe("AttractionFormPage", () => {
       await fill("Web address", "");
       await userEvent.type(screen.getByLabelText("Name"), " Trail");
       expect(screen.getByLabelText("Web address")).toHaveValue("falls-trail");
+    });
+
+    it("leaves the web address empty for a name made only of symbols and asks for one", async () => {
+      renderForm();
+      await userEvent.type(screen.getByLabelText("Name"), "★★★");
+      expect(screen.getByLabelText("Web address")).toHaveValue("");
+      await userEvent.type(screen.getByLabelText("Short summary"), "A view.");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(insertRow).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Web address")).toBeInvalid();
     });
 
     it("offers the attraction fields and none of the experience-only ones", () => {

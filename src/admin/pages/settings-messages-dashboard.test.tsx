@@ -355,6 +355,55 @@ describe("MessagesPage", () => {
     expect(setMessageStatus).toHaveBeenCalledTimes(1);
   });
 
+  describe("reply by email", () => {
+    async function openMessage(extra: Partial<MessageRow>) {
+      renderPage(
+        <MessagesPage
+          messages={[message("1", { status: "read", ...extra })]}
+        />,
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: /Open message from/ }),
+      );
+      return within(await screen.findByRole("dialog")).getByRole("link", {
+        name: /Reply by email/,
+      });
+    }
+
+    it("links to the sender's own email with 'Re: subject', named for the sender", async () => {
+      const link = await openMessage({
+        full_name: "Maria Santos",
+        email: "maria@example.com",
+        subject: "Opening hours?",
+      });
+      expect(link).toHaveAttribute(
+        "href",
+        "mailto:maria@example.com?subject=Re%3A%20Opening%20hours%3F",
+      );
+      expect(link).toHaveAccessibleName("Reply by email to Maria Santos");
+      expect(link).toHaveTextContent("Reply by email");
+    });
+
+    it("encodes characters that would break the link", async () => {
+      const link = await openMessage({
+        email: "guest@example.com",
+        subject: "Rooms & rates #2 — café",
+      });
+      const href = link.getAttribute("href") ?? "";
+      expect(href.startsWith("mailto:guest@example.com?subject=")).toBe(true);
+      const query = new URLSearchParams(href.split("?")[1]);
+      expect(query.get("subject")).toBe("Re: Rooms & rates #2 — café");
+      expect([...query.keys()]).toEqual(["subject"]);
+    });
+
+    it("cannot be turned into extra mail headers by an odd address", async () => {
+      const link = await openMessage({ email: "a@b.com?bcc=x@y.com" });
+      const href = link.getAttribute("href") ?? "";
+      expect(href.split("?")).toHaveLength(2);
+      expect(href).not.toContain("bcc=");
+    });
+  });
+
   it("does not change a message that is already read", async () => {
     renderPage(<MessagesPage messages={[message("1", { status: "read" })]} />);
     await userEvent.click(

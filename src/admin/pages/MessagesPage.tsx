@@ -40,6 +40,17 @@ function formatDate(iso: string): string {
 const ACTION =
   "inline-flex min-h-11 items-center justify-center rounded-full border px-5 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60";
 
+/**
+ * `mailto:` link that opens the owner's mail app to answer a message. The
+ * address and subject come from the message itself and are encoded, so nothing
+ * a visitor typed can add a second header (such as a hidden copy) to the draft.
+ */
+export function replyHref(message: MessageRow): string {
+  const address = encodeURIComponent(message.email).replace(/%40/g, "@");
+  const subject = encodeURIComponent(`Re: ${message.subject}`);
+  return `mailto:${address}?subject=${subject}`;
+}
+
 type DetailProps = {
   message: MessageRow;
   busy: boolean;
@@ -128,6 +139,13 @@ function MessageDetail({
         </div>
       ) : (
         <div className="mt-6 flex flex-wrap gap-3">
+          <a
+            href={replyHref(message)}
+            aria-label={`Reply by email to ${message.full_name}`}
+            className={`${ACTION} border-forest-900 bg-forest-900 text-ivory-50`}
+          >
+            Reply by email
+          </a>
           {message.status === "archived" ? (
             <button
               type="button"

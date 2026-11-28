@@ -67,11 +67,18 @@ export function CrudList<T extends CrudItem>({
   const [pendingDelete, setPendingDelete] = useState<T | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const emptyRef = useRef<HTMLParagraphElement>(null);
-  const refocus = useRef<
+  type Refocus =
     | { kind: "reorder"; id: string; direction: "up" | "down" }
-    | { kind: "delete"; index: number }
-    | null
-  >(null);
+    | { kind: "delete"; index: number };
+  // `items` is the list the request was made against and `sawBusy` records
+  // that the page started working on it: together they tell a finished
+  // change (the list is new) from a failed one (busy ended, list unchanged).
+  const refocus = useRef<(Refocus & { items: T[]; sawBusy: boolean }) | null>(
+    null,
+  );
+  const request = (target: Refocus) => {
+    refocus.current = { ...target, items, sawBusy: false };
+  };
 
   // After a move or a delete the control that had focus may be gone or have
   // been re-created, which drops focus to the page. If that happened, put it
@@ -81,6 +88,14 @@ export function CrudList<T extends CrudItem>({
   useEffect(() => {
     const target = refocus.current;
     if (!target) return;
+    if (items === target.items) {
+      // Nothing changed (yet). Wait while the page is busy; once it has
+      // finished with no change the action failed, so forget the request
+      // instead of pulling focus at some later, unrelated change.
+      if (busy) target.sawBusy = true;
+      else if (target.sawBusy) refocus.current = null;
+      return;
+    }
     refocus.current = null;
     const active = document.activeElement;
     if (active && active !== document.body) return;
@@ -101,7 +116,7 @@ export function CrudList<T extends CrudItem>({
         ?.querySelector<HTMLElement>("a[href], button:not([disabled])")
         ?.focus();
     }
-  }, [items]);
+  }, [items, busy]);
 
   if (items.length === 0) {
     return (
@@ -184,19 +199,19 @@ export function CrudList<T extends CrudItem>({
                       disableUp={busy || index === 0}
                       disableDown={busy || index === items.length - 1}
                       onUp={() => {
-                        refocus.current = {
+                        request({
                           kind: "reorder",
                           id: item.id,
                           direction: "up",
-                        };
+                        });
                         onReorder(item, "up");
                       }}
                       onDown={() => {
-                        refocus.current = {
+                        request({
                           kind: "reorder",
                           id: item.id,
                           direction: "down",
-                        };
+                        });
                         onReorder(item, "down");
                       }}
                     />
@@ -260,10 +275,10 @@ export function CrudList<T extends CrudItem>({
           const item = pendingDelete;
           setPendingDelete(null);
           if (item && onDelete) {
-            refocus.current = {
+            request({
               kind: "delete",
               index: items.findIndex((x) => x.id === item.id),
-            };
+            });
             onDelete(item);
           }
         }}

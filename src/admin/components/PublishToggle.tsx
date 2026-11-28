@@ -49,7 +49,7 @@ export function PublishToggle({
         // The label stays in the accessible name and so does the visible
         // status, so what a voice-control user reads is what they can say.
         <>
-          <span className="sr-only">{label}</span>
+          <span className="sr-only">{label}:</span>{" "}
           <span>{checked ? "On website" : "Hidden"}</span>
         </>
       ) : (

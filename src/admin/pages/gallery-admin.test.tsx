@@ -164,8 +164,14 @@ function renderGallery(
   return render(<Stub initialEntries={[props.entry ?? "/admin/gallery"]} />);
 }
 
+// The photos in grid order, told apart by their caption.
 const labels = () =>
-  screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"));
+  screen
+    .getAllByRole("textbox", { name: /^Caption for photo/ })
+    .map((input) => (input as HTMLInputElement).value);
+
+const tile = (id: string) =>
+  document.querySelector<HTMLElement>(`[data-tile-id="${id}"]`);
 
 describe("GalleryPage tabs", () => {
   it("opens on the photos tab and switches through ?tab=", async () => {
@@ -229,10 +235,8 @@ describe("Photos tab: adding photos", () => {
       is_published: false,
       sort_order: 6,
     });
-    expect(
-      await screen.findByRole("group", { name: "Water over the rocks" }),
-    ).toBeInTheDocument();
     expect(await screen.findByText("2 photos added.")).toBeInTheDocument();
+    expect(screen.getAllByRole("group")).toHaveLength(2);
   });
 
   it("puts new photos in the category being viewed", async () => {
@@ -265,9 +269,7 @@ describe("Photos tab: adding photos", () => {
     expect(
       await screen.findByText("Can't reach the server."),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("group", { name: "Blue lagoon at sunrise" }),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole("group")).toHaveLength(1);
   });
 
   it("says how many were added and where the rest are when a later one fails", async () => {
@@ -297,12 +299,15 @@ describe("Photos tab: the grid", () => {
   });
   const c = image("c", { sort_order: 3, is_published: false, is_sample: true });
 
-  it("shows each photo as a labelled group named by caption or description", () => {
+  it("names each photo group by place and caption state, not by the picture's description", () => {
     renderGallery({ images: [a, b, c] });
     expect(
-      screen.getByRole("group", { name: "Morning mist" }),
+      screen.getByRole("group", { name: "Photo 1 of 3, has a caption" }),
     ).toBeInTheDocument();
-    const second = screen.getByRole("group", { name: "Water over the rocks" });
+    const second = screen.getByRole("group", {
+      name: "Photo 2 of 3, no caption yet",
+    });
+    expect(second.getAttribute("aria-label")).not.toMatch(/rocks|lagoon/i);
     expect(within(second).getByRole("img")).toHaveAttribute(
       "alt",
       "Water over the rocks",
@@ -391,13 +396,7 @@ describe("Photos tab: the grid", () => {
       { id: "a", sort_order: 2, was: 1 },
       { id: "b", sort_order: 1, was: 2 },
     ]);
-    await waitFor(() =>
-      expect(labels()).toEqual([
-        "Water over the rocks",
-        "Morning mist",
-        "Blue lagoon at sunrise",
-      ]),
-    );
+    await waitFor(() => expect(labels()).toEqual(["", "Morning mist", ""]));
   });
 
   it("deletes only the gallery row, after asking", async () => {
@@ -414,11 +413,7 @@ describe("Photos tab: the grid", () => {
     );
     expect(deleteRow).toHaveBeenCalledTimes(1);
     expect(deleteRow).toHaveBeenCalledWith("gallery_images", "b");
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("group", { name: "Water over the rocks" }),
-      ).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(tile("b")).toBeNull());
   });
 
   it("marks a sample photo and confirms it", async () => {
@@ -568,6 +563,51 @@ describe("Photos tab: captions", () => {
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Stay" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/admin/gallery");
+  });
+
+  it("shows Unsaved in a polite status region that is always there", async () => {
+    renderGallery({ images: [a, b] });
+    const statuses = screen
+      .getAllByRole("status")
+      .filter((el) => el.closest("[data-tile-id]"));
+    expect(statuses).toHaveLength(2);
+    expect(statuses[0]).toBeEmptyDOMElement();
+    await userEvent.type(screen.getByLabelText("Caption for photo 1"), "!!");
+    // The same element keeps its place, so it is announced once.
+    expect(tile("a")?.querySelector('[role="status"]')).toBe(statuses[0]);
+    expect(statuses[0]).toHaveTextContent("Unsaved");
+    expect(
+      screen.getByRole("group", {
+        name: "Photo 1 of 2, caption changed, not saved",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("warns when the filter hides photos with unsaved captions, and shows all on request", async () => {
+    renderGallery({
+      images: [
+        image("x", { sort_order: 1, category_id: WATERFALLS, caption: "Mist" }),
+        image("y", { sort_order: 2, caption: "Loose" }),
+      ],
+    });
+    await userEvent.type(screen.getByLabelText("Caption for photo 2"), " end");
+    expect(screen.queryByText(/hidden by the filter/)).not.toBeInTheDocument();
+    await userEvent.selectOptions(
+      screen.getByLabelText("Show photos in"),
+      "Waterfalls",
+    );
+    expect(
+      screen.getByText(
+        "Some photos with unsaved caption changes are hidden by the filter.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show all photos" }),
+    );
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/admin\/gallery$/);
+    expect(screen.getAllByRole("group")).toHaveLength(2);
+    expect(screen.queryByText(/hidden by the filter/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Show photos in")).toHaveFocus();
   });
 
   it("does not ask when nothing is unsaved", async () => {
@@ -730,12 +770,8 @@ describe("Photos tab: tile edge cases", () => {
     });
     const select = screen.getByLabelText("Category for photo 1");
     await userEvent.selectOptions(select, "Trails (hidden)");
-    await waitFor(() =>
-      expect(screen.queryByRole("group", { name: "Mist" })).toBeNull(),
-    );
-    await waitFor(() =>
-      expect(screen.getByRole("group", { name: "Cascade" })).toHaveFocus(),
-    );
+    await waitFor(() => expect(tile("a")).toBeNull());
+    await waitFor(() => expect(tile("c")).toHaveFocus());
   });
 
   it("moves focus to the filter when the last photo of the view is moved away", async () => {
@@ -867,6 +903,24 @@ describe("Categories tab", () => {
       await userEvent.type(address, "sunrise");
       await userEvent.type(within(dialog).getByLabelText("Name"), " Two");
       expect(address).toHaveValue("sunrise");
+    });
+
+    it("makes the web address from the name again once it is cleared", async () => {
+      renderCategories();
+      const dialog = await open();
+      await userEvent.type(
+        within(dialog).getByLabelText("Name"),
+        "Sunrise Views",
+      );
+      const address = within(dialog).getByLabelText("Web address");
+      await userEvent.clear(address);
+      await userEvent.type(address, "sunrise");
+      await userEvent.clear(address);
+      // Left empty, it is filled in when the owner leaves the field.
+      await userEvent.tab();
+      expect(address).toHaveValue("sunrise-views");
+      await userEvent.type(within(dialog).getByLabelText("Name"), " Two");
+      expect(address).toHaveValue("sunrise-views-two");
     });
 
     it("saves it unpublished, last in order", async () => {

@@ -80,12 +80,18 @@ export function GalleryCategoryDialog({
     setErrors((e) => ({ ...e, slug: undefined }));
   }
 
+  // Leaving the address empty brings back the one made from the name, so the
+  // owner is never left with a blank they did not mean to keep.
+  function restoreSlug() {
+    if (slug.trim() === "") setSlug(addressFor(name));
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setMessage(null);
     const parsed = galleryCategorySchema.safeParse({
       name,
-      slug,
+      slug: slug.trim() === "" ? addressFor(name) : slug,
       isPublished: category?.is_published ?? false,
     });
     if (!parsed.success) {
@@ -155,6 +161,7 @@ export function GalleryCategoryDialog({
             type="text"
             value={slug}
             onChange={(e) => changeSlug(e.target.value)}
+            onBlur={restoreSlug}
             className={CONTROL_CLASS}
           />
         </FormField>

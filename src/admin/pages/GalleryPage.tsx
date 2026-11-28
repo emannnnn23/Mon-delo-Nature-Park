@@ -115,6 +115,11 @@ export function GalleryPage({
             : i.category_id === filter,
         );
 
+  // Photos the filter hides can still hold a caption that was not saved.
+  const hiddenUnsaved = images.some(
+    (i) => dirtyCaptions[i.id] && !shown.some((s) => s.id === i.id),
+  );
+
   // One leave prompt for the page (a router allows one blocker).
   const unsaved = Object.values(dirtyCaptions).some(Boolean);
   const { leaveDialog } = useUnsavedChanges(unsaved);
@@ -522,6 +527,28 @@ export function GalleryPage({
             <p className="mt-1 max-w-xl text-sm text-ink-600">
               {HIDDEN_CATEGORY_HINT}
             </p>
+
+            {hiddenUnsaved ? (
+              <div
+                role="status"
+                className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-earth-600/50 bg-ivory-50 px-4 py-3 text-ink-600"
+              >
+                <p>
+                  Some photos with unsaved caption changes are hidden by the
+                  filter.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline-dark"
+                  onClick={() => {
+                    changeFilter("");
+                    filterRef.current?.focus();
+                  }}
+                >
+                  Show all photos
+                </Button>
+              </div>
+            ) : null}
 
             {shown.length === 0 ? (
               <p className="mt-5 rounded-xl border border-dashed border-earth-600/50 bg-white px-5 py-10 text-center text-ink-600">

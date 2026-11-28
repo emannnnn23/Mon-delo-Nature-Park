@@ -43,6 +43,19 @@ describe.skipIf(!built)("build output", () => {
     expect(html).toContain("Find Your Peace");
   });
 
+  it("names the site in og:site_name, matching the park name in the home title", () => {
+    const html = read("index.html");
+    const siteName = html.match(
+      /<meta property="og:site_name" content="([^"]+)"/,
+    )?.[1];
+    expect(siteName).toBeTruthy();
+    expect(html).toContain(`<title>${siteName} — Kawayan, Biliran</title>`);
+    for (const file of htmlFiles()) {
+      if (file === "__spa-fallback.html") continue;
+      expect(read(file), file).toContain('<meta property="og:site_name"');
+    }
+  });
+
   it("writes only absolute og:image URLs", () => {
     for (const file of htmlFiles()) {
       for (const m of read(file).matchAll(
@@ -85,7 +98,14 @@ describe.skipIf(!built)("build output", () => {
       const xml = sitemap();
       expect(xml).toContain("/discover</loc>");
       expect(xml).toContain("/gallery</loc>");
-      expect(xml).toMatch(/<loc>https?:\/\/[^<]+[^/<]\/<\/loc>/);
+      // The home entry, and only it, keeps the slash after the host.
+      const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+      const home = locs.filter((loc) => new URL(loc).pathname === "/");
+      expect(home).toHaveLength(1);
+      expect(home[0]).toMatch(/^https?:\/\/[^/]+\/$/);
+      for (const loc of locs.filter((loc) => loc !== home[0])) {
+        expect(loc, "only the home entry ends in a slash").not.toMatch(/\/$/);
+      }
       expect(xml).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
     });
 

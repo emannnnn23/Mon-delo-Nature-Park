@@ -1,25 +1,36 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ComponentType } from "react";
+import { createElement, type ComponentType } from "react";
 import {
   Link,
   RouterProvider,
   createMemoryRouter,
   createRoutesStub,
   data,
+  useLoaderData,
+  useRouteError,
+  type RouterContextProvider,
 } from "react-router";
 
 import { AdminLayout } from "~/admin/layouts/AdminLayout";
 import { placeholders } from "~/content/placeholders";
-import { subscribeToSignOut } from "~/services/auth";
+import {
+  getAdminStatus,
+  getSessionEmail,
+  subscribeToSignOut,
+} from "~/services/auth";
 
 import { ErrorBoundary as FaqsBoundary } from "./admin/faqs";
 import { ErrorBoundary as AttractionFormBoundary } from "./admin/attractions.$id";
+import * as adminLayout from "./admin/_layout";
 import { HydrateFallback as AdminHydrateFallback } from "./admin/_layout";
 import { ErrorBoundary as PublicBoundary } from "./_public";
 import Public from "./_public";
 
 vi.mock("~/services/auth", () => ({
+  getAdminStatus: vi.fn(),
+  getSessionEmail: vi.fn(),
+  signedInRecently: vi.fn(),
   signOut: vi.fn(),
   subscribeToSignOut: vi.fn(),
 }));
@@ -151,6 +162,33 @@ describe("public error boundary", () => {
     expect(within(footer).queryByText(/tel:|@/)).not.toBeInTheDocument();
     expect(
       within(footer).queryByRole("link", { name: /\d{3}/ }),
+    ).not.toBeInTheDocument();
+    // No phone, email or directions anywhere on the page, not just the footer.
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull();
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: /get directions/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("Try again on the minimal chrome re-runs the layout's data and brings the real page back", async () => {
+    let attempts = 0;
+    renderPublic({ loader: () => null }, () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error("offline");
+      return chrome;
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Try again" }),
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "The page" }),
+    ).toBeInTheDocument();
+    expect(attempts).toBe(2);
+    // The real chrome, with the contact detail it carries, replaces the minimal one.
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("+63 000 0000");
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -479,5 +517,109 @@ describe("admin skeleton: retry", () => {
     expect(rows()).toHaveLength(0);
     await act(async () => second.release(null));
     await screen.findByRole("heading", { name: "Loaded" });
+  });
+});
+
+describe("admin retry through the guard", () => {
+  type Middleware = (
+    args: { request: Request; context: RouterContextProvider },
+    next: () => Promise<unknown>,
+  ) => Promise<unknown>;
+
+  function LayoutWithData() {
+    const loaderData = useLoaderData();
+    return createElement(adminLayout.default as never, { loaderData });
+  }
+  function LayoutBoundary() {
+    const error = useRouteError();
+    return createElement(adminLayout.ErrorBoundary as never, { error });
+  }
+
+  it("re-runs the guard on Retry, then shows the loading skeleton and the page", async () => {
+    vi.mocked(getAdminStatus).mockResolvedValue("admin");
+    vi.mocked(getSessionEmail).mockResolvedValue("owner@mondelos.test");
+    const second = gate();
+    let attempts = 0;
+    const Stub = createRoutesStub([
+      {
+        path: "/admin",
+        middleware:
+          adminLayout.clientMiddleware as unknown as Middleware[] as never,
+        loader: adminLayout.clientLoader as never,
+        shouldRevalidate: adminLayout.shouldRevalidate as never,
+        Component: LayoutWithData,
+        ErrorBoundary: LayoutBoundary,
+        children: [
+          {
+            path: "faqs",
+            loader: () => {
+              attempts += 1;
+              if (attempts === 1) throw new Error("offline");
+              return second.promise;
+            },
+            Component: () => <h1>Loaded</h1>,
+            ErrorBoundary: FaqsBoundary,
+          },
+        ],
+      },
+    ]);
+    render(<Stub initialEntries={["/admin/faqs"]} />);
+
+    expect(
+      await screen.findByText("Something went wrong. Please try again."),
+    ).toBeInTheDocument();
+    // The guard ran once for the first load.
+    expect(getAdminStatus).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    // Retry went through the guard again, not only the page loader.
+    expect(getAdminStatus).toHaveBeenCalledTimes(2);
+
+    await act(async () => second.release(null));
+    const heading = await screen.findByRole("heading", { name: "Loaded" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(rows()).toHaveLength(0);
+    // Still inside the admin shell: the guard let the owner through.
+    expect(
+      screen.getAllByRole("navigation", { name: "Admin" }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("Retry through the guard lands on a retry screen, not the page, when the check fails", async () => {
+    vi.mocked(getAdminStatus)
+      .mockResolvedValueOnce("admin")
+      .mockResolvedValue("unavailable");
+    vi.mocked(getSessionEmail).mockResolvedValue("owner@mondelos.test");
+    let attempts = 0;
+    const Stub = createRoutesStub([
+      {
+        path: "/admin",
+        middleware: adminLayout.clientMiddleware as never,
+        loader: adminLayout.clientLoader as never,
+        Component: LayoutWithData,
+        ErrorBoundary: LayoutBoundary,
+        children: [
+          {
+            path: "faqs",
+            loader: () => {
+              attempts += 1;
+              if (attempts === 1) throw new Error("offline");
+              return null;
+            },
+            Component: () => <h1>Loaded</h1>,
+            ErrorBoundary: FaqsBoundary,
+          },
+        ],
+      },
+    ]);
+    render(<Stub initialEntries={["/admin/faqs"]} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(
+      await screen.findByText(
+        "Can’t reach the server. Check your connection and try again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Loaded" })).toBeNull();
   });
 });

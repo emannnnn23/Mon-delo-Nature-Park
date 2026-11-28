@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/build",
+    "test:build": "REQUIRE_BUILD_OUTPUT=1 vitest run scripts tests/build",
     "test:watch": "vitest",
     "test:db": "supabase test db",
     "db:types": "supabase gen types typescript --local > src/types/database.ts"

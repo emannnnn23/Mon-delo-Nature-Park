@@ -92,6 +92,64 @@ describe("FocalPointPicker", () => {
     expect(onChange).toHaveBeenCalledWith({ focalX: 75, focalY: 25 });
   });
 
+  it("has a Horizontal and a Vertical slider from 0 to 100 that match the point", () => {
+    render(
+      <FocalPointPicker
+        media={{ ...media, focal_x: 30, focal_y: 70 }}
+        onChange={() => {}}
+      />,
+    );
+    const horizontal = screen.getByRole("slider", { name: "Horizontal" });
+    const vertical = screen.getByRole("slider", { name: "Vertical" });
+    for (const slider of [horizontal, vertical]) {
+      expect(slider).toHaveAttribute("min", "0");
+      expect(slider).toHaveAttribute("max", "100");
+    }
+    expect(horizontal).toHaveValue("30");
+    expect(vertical).toHaveValue("70");
+    expect(horizontal).toHaveAttribute("aria-valuetext", "30% from the left");
+    expect(vertical).toHaveAttribute("aria-valuetext", "70% from the top");
+  });
+
+  it("changes one axis at a time from the sliders", () => {
+    const onChange = vi.fn();
+    render(
+      <FocalPointPicker
+        media={{ ...media, focal_x: 30, focal_y: 70 }}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.change(screen.getByRole("slider", { name: "Horizontal" }), {
+      target: { value: "80" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ focalX: 80, focalY: 70 });
+    fireEvent.change(screen.getByRole("slider", { name: "Vertical" }), {
+      target: { value: "10" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ focalX: 30, focalY: 10 });
+  });
+
+  it("keeps the sliders in step with a click or key press", async () => {
+    function Harness() {
+      const [point, setPoint] = useState({ focal_x: 50, focal_y: 50 });
+      return (
+        <FocalPointPicker
+          media={{ ...media, ...point }}
+          onChange={({ focalX, focalY }) =>
+            setPoint({ focal_x: focalX, focal_y: focalY })
+          }
+        />
+      );
+    }
+    render(<Harness />);
+    screen.getByRole("button", { name: /Focal point/ }).focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+    expect(screen.getByRole("slider", { name: "Horizontal" })).toHaveValue(
+      "55",
+    );
+    expect(screen.getByRole("slider", { name: "Vertical" })).toHaveValue("55");
+  });
+
   it("ignores a keyboard-activated click (it has no position)", () => {
     const onChange = vi.fn();
     render(<FocalPointPicker media={media} onChange={onChange} />);

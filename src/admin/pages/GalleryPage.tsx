@@ -504,7 +504,7 @@ export function GalleryPage({
             ref={messageRef}
             tabIndex={-1}
             role="alert"
-            className="mb-4 font-semibold text-red-700 focus:outline-none"
+            className="mb-4 font-semibold text-error focus:outline-none"
           >
             {message}
           </p>

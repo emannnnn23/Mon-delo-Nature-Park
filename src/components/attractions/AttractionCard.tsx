@@ -52,7 +52,7 @@ export function AttractionCard({
   const layout = LAYOUT[variant];
   return (
     <article
-      className={`group relative flex h-full overflow-hidden rounded-lg bg-[#fdfbf6] shadow-[0_18px_40px_-24px_rgb(110_91_67/0.45)] ring-1 ring-earth-700/10 transition-shadow duration-300 hover:shadow-[0_24px_48px_-24px_rgb(110_91_67/0.6)] has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-forest-900 has-[a:focus-visible]:ring-offset-2 has-[a:focus-visible]:ring-offset-ivory-50 ${layout.card}`}
+      className={`group relative flex h-full overflow-hidden rounded-lg bg-card shadow-[0_18px_40px_-24px_rgb(110_91_67/0.45)] ring-1 ring-earth-700/10 transition-shadow duration-300 hover:shadow-[0_24px_48px_-24px_rgb(110_91_67/0.6)] has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-forest-900 has-[a:focus-visible]:ring-offset-2 has-[a:focus-visible]:ring-offset-ivory-50 ${layout.card}`}
     >
       <div className={`relative overflow-hidden ${layout.media}`}>
         <div className="h-full transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100">

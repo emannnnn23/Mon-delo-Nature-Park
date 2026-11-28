@@ -109,13 +109,13 @@ function MessageDetail({
       </p>
 
       {error ? (
-        <p role="alert" className="mt-5 font-semibold text-red-700">
+        <p role="alert" className="mt-5 font-semibold text-error">
           {error}
         </p>
       ) : null}
 
       {confirming ? (
-        <div className="mt-6 rounded-xl border border-red-700/40 bg-ivory-50 p-4">
+        <div className="mt-6 rounded-xl border border-error/40 bg-ivory-50 p-4">
           <p className="font-semibold text-ink-900">
             Delete this message? This can&apos;t be undone.
           </p>
@@ -133,7 +133,7 @@ function MessageDetail({
               type="button"
               disabled={busy}
               onClick={onDelete}
-              className={`${ACTION} border-red-700 bg-red-700 text-white`}
+              className={`${ACTION} border-error bg-error text-white`}
             >
               Delete message
             </button>
@@ -172,7 +172,7 @@ function MessageDetail({
             type="button"
             disabled={busy}
             onClick={() => setConfirming(true)}
-            className={`${ACTION} border-red-700 text-red-700`}
+            className={`${ACTION} border-error text-error`}
           >
             Delete
           </button>
@@ -280,7 +280,7 @@ export function MessagesPage({ messages: initial }: MessagesPageProps) {
       </nav>
 
       {error && !open ? (
-        <p role="alert" className="mt-5 font-semibold text-red-700">
+        <p role="alert" className="mt-5 font-semibold text-error">
           {error}
         </p>
       ) : null}

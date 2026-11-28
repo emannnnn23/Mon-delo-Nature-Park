@@ -65,7 +65,7 @@ function LibraryDialog({
           Loading photos…
         </p>
       ) : state.status === "error" ? (
-        <p role="alert" className="font-semibold text-red-700">
+        <p role="alert" className="font-semibold text-error">
           {state.message}
         </p>
       ) : state.rows.length === 0 ? (
@@ -138,7 +138,7 @@ export function ImagePicker({
           <button
             type="button"
             onClick={() => onChange(null)}
-            className={`${ACTION} border-red-700 text-red-700 hover:bg-red-700 hover:text-white`}
+            className={`${ACTION} border-error text-error hover:bg-error hover:text-white`}
           >
             Remove photo
           </button>

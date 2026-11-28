@@ -52,7 +52,7 @@ export function Field({
     required,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": describedBy,
-    className: `${CONTROL} ${error ? "border-red-700" : "border-earth-600/50"}`,
+    className: `${CONTROL} ${error ? "border-error" : "border-earth-600/50"}`,
   };
 
   return (
@@ -63,7 +63,7 @@ export function Field({
       >
         {label}
         {required ? (
-          <span aria-hidden="true" className="ml-0.5 text-red-700">
+          <span aria-hidden="true" className="ml-0.5 text-error">
             *
           </span>
         ) : null}
@@ -79,7 +79,7 @@ export function Field({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="mt-1.5 text-sm text-red-700">
+        <p id={errorId} className="mt-1.5 text-sm text-error">
           {error}
         </p>
       ) : null}

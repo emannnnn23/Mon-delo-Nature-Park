@@ -20,7 +20,7 @@ export function ExperienceCard({
 }: ExperienceCardProps) {
   const Icon = attraction.icon ? iconMap[attraction.icon] : null;
   return (
-    <article className="flex h-full flex-col rounded-lg bg-[#fdfbf6] shadow-[0_18px_40px_-24px_rgb(110_91_67/0.45)] ring-1 ring-earth-700/10">
+    <article className="flex h-full flex-col rounded-lg bg-card shadow-[0_18px_40px_-24px_rgb(110_91_67/0.45)] ring-1 ring-earth-700/10">
       <div className="relative aspect-[16/10] shrink-0">
         <div className="h-full overflow-hidden rounded-t-lg">
           <ResponsiveImage
@@ -35,7 +35,7 @@ export function ExperienceCard({
         {Icon ? (
           <span
             aria-hidden="true"
-            className="absolute bottom-0 left-1/2 flex size-12 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded-full bg-forest-900 text-ivory-50 ring-4 ring-[#fdfbf6]"
+            className="absolute bottom-0 left-1/2 flex size-12 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded-full bg-forest-900 text-ivory-50 ring-4 ring-card"
           >
             <Icon className="size-5" strokeWidth={1.75} />
           </span>

@@ -65,7 +65,7 @@ export function AdminRouteError({ title, entity }: AdminRouteErrorProps) {
       >
         {title}
       </h1>
-      <p role="alert" className="mt-3 max-w-xl font-semibold text-red-700">
+      <p role="alert" className="mt-3 max-w-xl font-semibold text-error">
         {friendly}
       </p>
       <Button

@@ -271,7 +271,7 @@ export function MediaUploader({
               {item.error ? (
                 <p
                   role="alert"
-                  className="mt-1 text-sm font-semibold text-red-700"
+                  className="mt-1 text-sm font-semibold text-error"
                 >
                   {item.error}
                 </p>
@@ -285,7 +285,7 @@ export function MediaUploader({
                   {item.uploadError ? (
                     <p
                       role="alert"
-                      className="mt-1 text-sm font-semibold text-red-700"
+                      className="mt-1 text-sm font-semibold text-error"
                     >
                       {item.uploadError}
                     </p>

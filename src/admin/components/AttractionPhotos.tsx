@@ -202,7 +202,7 @@ export function AttractionPhotos({
           ref={messageRef}
           tabIndex={-1}
           role="alert"
-          className="mt-4 font-semibold text-red-700 focus:outline-none"
+          className="mt-4 font-semibold text-error focus:outline-none"
         >
           {message}
         </p>
@@ -274,7 +274,7 @@ export function AttractionPhotos({
                       aria-label={`Remove photo ${number}`}
                       disabled={busy}
                       onClick={() => setRemoving(image)}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-red-700 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-error px-4 py-2 text-sm font-semibold text-error hover:bg-error hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <Trash2 aria-hidden="true" className="size-4" />
                       Remove

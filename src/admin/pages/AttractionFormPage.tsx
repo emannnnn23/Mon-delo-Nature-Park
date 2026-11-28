@@ -442,7 +442,7 @@ export function AttractionFormPage({
                   id={counterId}
                   className={`mt-1 text-sm ${
                     summaryCount > SUMMARY_MAX
-                      ? "font-semibold text-red-700"
+                      ? "font-semibold text-error"
                       : "text-ink-600"
                   }`}
                 >
@@ -533,7 +533,7 @@ export function AttractionFormPage({
             ref={messageRef}
             tabIndex={-1}
             role="alert"
-            className="font-semibold text-red-700 focus:outline-none"
+            className="font-semibold text-error focus:outline-none"
           >
             {message}
           </p>

@@ -74,7 +74,7 @@ export function ConfirmDialog({
           {destructive ? (
             <TriangleAlert
               aria-hidden="true"
-              className="mt-1 size-5 shrink-0 text-red-700"
+              className="mt-1 size-5 shrink-0 text-error"
             />
           ) : null}
           <div>
@@ -105,7 +105,7 @@ export function ConfirmDialog({
             disabled={busy}
             className={`${BUTTON} ${
               destructive
-                ? "border-red-700 bg-red-700 text-white hover:brightness-110"
+                ? "border-error bg-error text-white hover:brightness-110"
                 : "border-gold-500 bg-gold-500 text-ink-900 hover:brightness-110"
             }`}
           >

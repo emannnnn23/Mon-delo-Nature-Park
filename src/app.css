@@ -15,6 +15,14 @@
   --color-ink-600: #66675f;
   --color-ink-500: #77786f;
 
+  /* Raised card surface, a touch lighter than the ivory page. */
+  --color-card: #fdfbf6;
+  /* Error text, borders and fills (the value Tailwind's red-700 has). */
+  --color-error: oklch(50.5% 0.213 27.518);
+  /* The two greens of the hills in the logo on dark backgrounds. */
+  --color-hill-mid: #4f8a63;
+  --color-hill-light: #7fb48c;
+
   --animate-menu-in: menu-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 
   @keyframes menu-in {

@@ -19,7 +19,7 @@ const NOTICES: Record<string, string> = {
 };
 
 const FIELD =
-  "mt-1.5 block min-h-11 w-full rounded-lg border border-earth-600/50 bg-white px-3.5 py-2 text-base text-ink-900 aria-[invalid=true]:border-red-700";
+  "mt-1.5 block min-h-11 w-full rounded-lg border border-earth-600/50 bg-white px-3.5 py-2 text-base text-ink-900 aria-[invalid=true]:border-error";
 
 type LoginPageProps = {
   /** False when the site has no Supabase env, so signing in cannot work. */
@@ -145,7 +145,7 @@ export function LoginPage({ configured }: LoginPageProps) {
               ref={errorRef}
               role="alert"
               tabIndex={-1}
-              className="rounded-sm text-sm font-semibold text-red-700"
+              className="rounded-sm text-sm font-semibold text-error"
             >
               {error ? <p className="mt-4">{error.message}</p> : null}
             </div>

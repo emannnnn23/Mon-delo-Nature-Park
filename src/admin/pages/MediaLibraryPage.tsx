@@ -187,7 +187,7 @@ function MediaEditor({ row, onClose, onSaved, onDeleted }: EditorProps) {
           </section>
 
           {message ? (
-            <p role="alert" className="font-semibold text-red-700">
+            <p role="alert" className="font-semibold text-error">
               {message}
             </p>
           ) : null}
@@ -196,7 +196,7 @@ function MediaEditor({ row, onClose, onSaved, onDeleted }: EditorProps) {
             <div
               role="group"
               aria-labelledby="media-delete-title"
-              className="rounded-xl border border-red-700 p-4"
+              className="rounded-xl border border-error p-4"
             >
               <h3
                 id="media-delete-title"
@@ -222,7 +222,7 @@ function MediaEditor({ row, onClose, onSaved, onDeleted }: EditorProps) {
                   type="button"
                   disabled={busy}
                   onClick={() => void handleDelete()}
-                  className={`${SECONDARY} border-red-700 bg-red-700 text-white hover:brightness-110`}
+                  className={`${SECONDARY} border-error bg-error text-white hover:brightness-110`}
                 >
                   Delete photo
                 </button>
@@ -238,7 +238,7 @@ function MediaEditor({ row, onClose, onSaved, onDeleted }: EditorProps) {
                   setMessage(null);
                   setConfirming(true);
                 }}
-                className={`${SECONDARY} border-red-700 text-red-700 hover:bg-red-700 hover:text-white`}
+                className={`${SECONDARY} border-error text-error hover:bg-error hover:text-white`}
               >
                 Delete
               </button>

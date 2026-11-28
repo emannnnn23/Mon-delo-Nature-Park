@@ -246,7 +246,7 @@ export function CrudList<T extends CrudItem>({
                         aria-label={`Delete ${view.label}`}
                         disabled={busy}
                         onClick={() => setPendingDelete(item)}
-                        className={`${ACTION} border-red-700 text-red-700 hover:bg-red-700 hover:text-white`}
+                        className={`${ACTION} border-error text-error hover:bg-error hover:text-white`}
                       >
                         <Trash2 aria-hidden="true" className="size-4" />
                         Delete

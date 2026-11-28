@@ -176,9 +176,9 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
           ref={summaryRef}
           role="alert"
           tabIndex={-1}
-          className="rounded-xl border border-red-700 bg-white p-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900"
+          className="rounded-xl border border-error bg-white p-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-900"
         >
-          <p className="font-semibold text-red-700">
+          <p className="font-semibold text-error">
             Please fix the following to send your message:
           </p>
           <ul role="list" className="mt-2 list-disc space-y-1 pl-5 text-sm">
@@ -190,7 +190,7 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
                     event.preventDefault();
                     document.getElementById(fieldId(key))?.focus();
                   }}
-                  className="font-medium text-red-700 underline"
+                  className="font-medium text-error underline"
                 >
                   {errors[key]}
                 </a>
@@ -307,7 +307,7 @@ export function ContactForm({ onSubmit }: ContactFormProps) {
           {outcomeText ? (
             <p
               className={`text-sm font-medium ${
-                status === "ok" ? "text-forest-800" : "text-red-700"
+                status === "ok" ? "text-forest-800" : "text-error"
               }`}
             >
               {outcomeText}

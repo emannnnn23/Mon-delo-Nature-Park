@@ -45,7 +45,7 @@ export function LeafDecor({
             <path
               d="M0 -6 V-170"
               fill="none"
-              stroke="#f8f5ec"
+              className="stroke-ivory-50"
               strokeWidth="1.5"
               strokeLinecap="round"
               opacity="0.35"

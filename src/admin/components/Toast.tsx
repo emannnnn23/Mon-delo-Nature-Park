@@ -78,7 +78,7 @@ function ToastCard({ toast }: { toast: ToastItem }) {
     <div
       className={`pointer-events-auto flex animate-fade-in items-start gap-3 rounded-xl border bg-white p-3 pl-4 shadow-lg motion-reduce:animate-none ${
         isError
-          ? "border-red-700"
+          ? "border-error"
           : isWarning
             ? "border-earth-700"
             : "border-forest-800"
@@ -88,7 +88,7 @@ function ToastCard({ toast }: { toast: ToastItem }) {
         aria-hidden="true"
         className={`mt-2.5 size-5 shrink-0 ${
           isError
-            ? "text-red-700"
+            ? "text-error"
             : isWarning
               ? "text-earth-700"
               : "text-forest-800"

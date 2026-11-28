@@ -304,7 +304,7 @@ export function GalleryPage({
     }, "photo");
 
   const handleMove = (image: ImageRow, direction: "up" | "down") => {
-    const changes = planMove(shown, image, direction);
+    const changes = planMove(shown, image, direction, images);
     if (changes.length === 0) return;
     refocus.current = { kind: "move", id: image.id, direction };
     void run(async () => {

@@ -667,6 +667,41 @@ describe("Photos tab: filter by category", () => {
   });
 });
 
+describe("Photos tab: moving within a filter when photos share an order", () => {
+  it("renumbers every photo, so photos in other categories keep their order", async () => {
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
+    const tied = [
+      image("a", { caption: "A", sort_order: 0, category_id: WATERFALLS }),
+      image("b", { caption: "B", sort_order: 0, category_id: TRAILS }),
+      image("c", { caption: "C", sort_order: 0, category_id: WATERFALLS }),
+      image("d", { caption: "D", sort_order: 0, category_id: TRAILS }),
+      image("e", { caption: "E", sort_order: 0, category_id: WATERFALLS }),
+      image("f", { caption: "F", sort_order: 0, category_id: TRAILS }),
+    ];
+    renderGallery({
+      images: tied,
+      entry: `/admin/gallery?category=${WATERFALLS}`,
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Move photo 3 left" }),
+    );
+    const [, changes] = vi.mocked(saveOrder).mock.calls[0] as [
+      string,
+      { id: string; sort_order: number; was: number }[],
+    ];
+    const value = (id: string) =>
+      changes.find((c) => c.id === id)?.sort_order ?? 0;
+    // Global order after the move: a, b, e, d, c, f.
+    expect(["a", "b", "e", "d", "c", "f"].map(value)).toEqual([
+      10, 20, 30, 40, 50, 60,
+    ]);
+    // The Trails photos keep their order and f is still after every Waterfalls one.
+    expect(value("b")).toBeLessThan(value("d"));
+    expect(value("d")).toBeLessThan(value("f"));
+    expect(value("f")).toBeGreaterThan(value("c"));
+  });
+});
+
 describe("Photos tab: tile edge cases", () => {
   it("does not save a caption when the photo itself is invalid", async () => {
     renderGallery({

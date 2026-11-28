@@ -92,6 +92,75 @@ describe("planMove", () => {
   });
 });
 
+describe("planMove within a filtered view", () => {
+  // Waterfalls: a, c, e. Trails: b, d, f. All tied at 0, global order a-f.
+  const all = ["a", "b", "c", "d", "e", "f"].map((id, i) => row(id, 0, i + 1));
+  const waterfalls = all.filter((r) => ["a", "c", "e"].includes(r.id));
+
+  it("renumbers the whole list, so rows outside the view keep their order", () => {
+    const changes = planMove(waterfalls, waterfalls[2], "up", all);
+    const after = applyOrder(all, changes).map((r) => r.id);
+    // e and c traded places; b, d, f stay in the same order, f still last.
+    expect(after).toEqual(["a", "b", "e", "d", "c", "f"]);
+    expect(after.filter((id) => ["b", "d", "f"].includes(id))).toEqual([
+      "b",
+      "d",
+      "f",
+    ]);
+    expect(changes.map((c) => c.id).sort()).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+    ]);
+  });
+
+  it("moves down within the view the same way", () => {
+    const changes = planMove(waterfalls, waterfalls[0], "down", all);
+    expect(applyOrder(all, changes).map((r) => r.id)).toEqual([
+      "c",
+      "b",
+      "a",
+      "d",
+      "e",
+      "f",
+    ]);
+  });
+
+  it("swaps only the two rows when there are no ties anywhere", () => {
+    const distinct = all.map((r, i) => ({ ...r, sort_order: i + 1 }));
+    const view = distinct.filter((r) => ["a", "c", "e"].includes(r.id));
+    expect(planMove(view, view[2], "up", distinct)).toEqual([
+      { id: "c", sort_order: 5, was: 3 },
+      { id: "e", sort_order: 3, was: 5 },
+    ]);
+  });
+
+  it("finds a tie that only exists outside the view", () => {
+    const mixed = [
+      row("a", 1, 1),
+      row("b", 2, 2),
+      row("c", 3, 3),
+      row("d", 3, 4),
+    ];
+    const view = [mixed[0], mixed[2]];
+    const changes = planMove(view, view[1], "up", mixed);
+    expect(applyOrder(mixed, changes).map((r) => r.id)).toEqual([
+      "c",
+      "b",
+      "a",
+      "d",
+    ]);
+  });
+
+  it("does nothing at the ends of the view or for a row outside the list", () => {
+    expect(planMove(waterfalls, waterfalls[0], "up", all)).toEqual([]);
+    expect(planMove(waterfalls, row("zz", 0), "up", all)).toEqual([]);
+  });
+});
+
 describe("applyOrder", () => {
   it("sets the new values and returns the rows in list order", () => {
     const rows = [row("a", 1, 1), row("b", 2, 2)];

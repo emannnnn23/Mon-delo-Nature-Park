@@ -137,12 +137,12 @@ describe("SettingsPage", () => {
     expect(screen.getByLabelText(/^Tagline/)).toHaveValue("Rest easy.");
     expect(
       screen.getByText(
-        "Shown in the site header, page titles, footer and search results.",
+        "Shown in the site header, page titles, footer and search results. Up to 80 characters.",
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "A short line under the park name in the footer. Leave empty to show none.",
+        "A short line under the park name in the footer. Up to 160 characters. Leave empty to show none.",
       ),
     ).toBeInTheDocument();
   });

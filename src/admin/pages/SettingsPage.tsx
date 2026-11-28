@@ -238,10 +238,10 @@ export function SettingsPage({ settings, media }: SettingsPageProps) {
           {text("parkName", "Park name", {
             optional: false,
             autoComplete: "off",
-            hint: "Shown in the site header, page titles, footer and search results.",
+            hint: "Shown in the site header, page titles, footer and search results. Up to 80 characters.",
           })}
           {text("tagline", "Tagline", {
-            hint: "A short line under the park name in the footer. Leave empty to show none.",
+            hint: "A short line under the park name in the footer. Up to 160 characters. Leave empty to show none.",
           })}
         </Group>
 

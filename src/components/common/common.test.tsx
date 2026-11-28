@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { MediaAsset } from "../../types/content";
 import { Button } from "./Button";
@@ -278,6 +278,32 @@ describe("Reveal", () => {
     const { container } = render(<Reveal>Hello</Reveal>);
     expect(container.innerHTML).not.toContain("opacity-0");
     expect(screen.getByText("Hello")).toBeInTheDocument();
+  });
+
+  it("never creates an IntersectionObserver under reduced motion, and never arms", () => {
+    const created = vi.fn();
+    class CountingObserver {
+      constructor() {
+        created();
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+      unobserve = vi.fn();
+    }
+    vi.stubGlobal("IntersectionObserver", CountingObserver);
+    placeBelowFold();
+
+    // Control: with motion allowed the same element is watched.
+    mockMatchMedia(false);
+    render(<Reveal>Control</Reveal>);
+    expect(created).toHaveBeenCalledTimes(1);
+    cleanup();
+    created.mockClear();
+
+    mockMatchMedia(true);
+    const { container } = render(<Reveal>Hello</Reveal>);
+    expect(created).not.toHaveBeenCalled();
+    expect(container.innerHTML).not.toContain("opacity-0");
   });
 
   it("has no opacity-0 class without IntersectionObserver", () => {

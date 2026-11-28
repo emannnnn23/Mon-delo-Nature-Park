@@ -108,6 +108,16 @@ function storageSlug(alt: string): string {
 }
 
 /**
+ * True when the database itself answered that it refused the write: a
+ * Postgres error code (such as 23514 or 42501) or a PostgREST one (PGRST…).
+ * A fetch failure, a timeout or a missing row carries neither.
+ */
+function isDatabaseRejection(e: unknown): boolean {
+  const code = e instanceof AdminError ? e.code : "";
+  return /^[0-9A-Z]{5}$/.test(code) || /^PGRST\d+$/.test(code);
+}
+
+/**
  * The `media` row stored for a base path: the row, null when there is none,
  * or "unknown" when the question could not be answered.
  */
@@ -134,11 +144,11 @@ async function findCommittedRow(
  * before the first size and after each one. Aborting `signal` stops it before
  * the next size or the row (error code `CANCELLED`) and clears what was stored.
  *
- * Files are never removed once the row may exist: if saving the row fails
- * with an answer that does not say whether it was committed (a dropped
- * connection), the row is looked up first. A row that is there is returned;
- * when that cannot be checked the files are left (harmless) rather than
- * deleted from under a saved photo.
+ * Files are removed after a failed row save only when the database said it
+ * refused the row (an error code). If the answer does not say whether it was
+ * committed (a dropped connection, a timeout) the row is looked up: one that
+ * is there is returned, and otherwise the files are left (harmless) rather
+ * than deleted from under a photo that may still be saved.
  */
 export async function uploadImage(
   file: File,
@@ -259,16 +269,14 @@ export async function uploadImage(
     if (!row) throw await explainNoRows();
     return row;
   } catch (e) {
-    if (basePath !== null) {
-      // The row may have been saved even though the answer was an error.
+    if (basePath !== null && !isDatabaseRejection(e)) {
+      // The answer does not say the row was refused (a dropped connection, a
+      // timeout), so it may have been saved. A row that is there is the
+      // result; otherwise the files stay: a save still landing could point at
+      // them, and an orphan file costs nothing.
       const found = await findCommittedRow(basePath);
-      if (found === "unknown") {
-        console.error("Could not tell whether the photo was saved", e);
-      } else if (found !== null) {
-        return found;
-      } else {
-        await removeObjects(uploaded);
-      }
+      if (found !== null && found !== "unknown") return found;
+      console.error("Could not tell whether the photo was saved", e);
     } else {
       await removeObjects(uploaded);
     }

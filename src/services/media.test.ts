@@ -107,6 +107,10 @@ const fail = (code: string, message = "raw db message"): Result => ({
   data: null,
   error: { code, message, details: "raw details" },
 });
+const failNetwork = (): Result => ({
+  data: null,
+  error: { message: "TypeError: Failed to fetch", details: "", code: "" },
+});
 const queue = (table: string, ...results: Result[]) => {
   fake.state.results[table] = results;
 };
@@ -303,15 +307,30 @@ describe("uploadImage", () => {
       expect(fake.state.removed).toEqual([]);
     });
 
-    it("removes the files when the row is not there", async () => {
-      queue("media", fail("NETWORK"), ok([]));
+    it("keeps the files when a dropped connection leaves no trace of the row", async () => {
+      // A fetch failure has no database code, and the lookup may simply be
+      // ahead of a save that is still landing: an orphan file is harmless,
+      // deleting a committed photo is not.
+      queue("media", failNetwork(), ok([]));
       await expect(
         uploadImage(jpeg(), "Blue lagoon", "gallery"),
-      ).rejects.toBeInstanceOf(AdminError);
-      expect(fake.state.removed).toEqual([
-        fake.state.uploads.map((u) => u.path),
-      ]);
+      ).rejects.toMatchObject({ code: "NETWORK" });
+      expect(fake.state.removed).toEqual([]);
     });
+
+    it.each(["23514", "23505", "42501", "PGRST116"])(
+      "removes the files, without looking, when the database refuses the row (%s)",
+      async (code) => {
+        queue("media", fail(code));
+        await expect(
+          uploadImage(jpeg(), "Blue lagoon", "gallery"),
+        ).rejects.toBeInstanceOf(AdminError);
+        expect(fake.state.removed).toEqual([
+          fake.state.uploads.map((u) => u.path),
+        ]);
+        expect(checkCall()).toBeUndefined();
+      },
+    );
 
     it("does not look for a row when a file upload failed first", async () => {
       fake.state.uploadResults = [

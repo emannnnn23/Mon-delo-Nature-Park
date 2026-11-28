@@ -34,7 +34,8 @@ const linkClass =
 
 /** Green band closing every public page. Contact and social rows appear only when set. */
 export function SiteFooter({ settings, year }: SiteFooterProps) {
-  const { addressLine, phone, email, mapsListingUrl, socials } = settings;
+  const { parkName, addressLine, phone, email, mapsListingUrl, socials } =
+    settings;
   const socialLinks = SOCIALS.filter(({ key }) => socials[key]);
 
   return (
@@ -42,7 +43,7 @@ export function SiteFooter({ settings, year }: SiteFooterProps) {
       <div className="mx-auto max-w-7xl px-5 pt-14 pb-8 sm:px-8">
         <div className="grid gap-10 lg:grid-cols-[1.3fr_0.8fr_1.3fr] lg:gap-0">
           <div className="flex flex-col items-start gap-4 lg:items-center lg:px-8 lg:text-center">
-            <Logo tone="light" />
+            <Logo tone="light" name={parkName} />
             {settings.tagline ? (
               <p className="font-serif text-lg text-ivory-50/90 italic">
                 {settings.tagline}
@@ -128,7 +129,7 @@ export function SiteFooter({ settings, year }: SiteFooterProps) {
         </div>
 
         <p className="mt-10 border-t border-gold-500/40 pt-6 text-sm text-ivory-50/80">
-          © {year} Mondelos Nature Park. All rights reserved.
+          © {year} {parkName}. All rights reserved.
         </p>
       </div>
     </footer>

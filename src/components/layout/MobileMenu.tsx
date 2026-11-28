@@ -7,6 +7,8 @@ import { Logo } from "../common/Logo";
 import { NAV_LINKS } from "./navLinks";
 
 type MobileMenuProps = {
+  /** The park's name from Settings, shown in the menu's logo. */
+  parkName: string;
   onClose: () => void;
   /** The button that opened the menu; focus returns to it on close. */
   returnFocusRef: RefObject<HTMLElement | null>;
@@ -19,7 +21,11 @@ const DESKTOP = "(min-width: 1024px)";
  * Mounted only while open. Traps Tab, closes on Escape, locks body scroll and
  * returns focus to the opener.
  */
-export function MobileMenu({ onClose, returnFocusRef }: MobileMenuProps) {
+export function MobileMenu({
+  parkName,
+  onClose,
+  returnFocusRef,
+}: MobileMenuProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -65,7 +71,7 @@ export function MobileMenu({ onClose, returnFocusRef }: MobileMenuProps) {
         className="absolute inset-y-0 right-0 flex w-[min(22rem,100%)] animate-menu-in flex-col bg-forest-900 px-6 pb-8 text-ivory-50 shadow-2xl motion-reduce:animate-none"
       >
         <div className="flex h-20 items-center justify-between">
-          <Logo tone="light" />
+          <Logo tone="light" name={parkName} />
           <button
             ref={closeRef}
             type="button"

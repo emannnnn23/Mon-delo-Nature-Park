@@ -12,6 +12,8 @@ export { NAV_LINKS };
 type SiteHeaderProps = {
   /** True on pages that open with a full-bleed hero the header floats over. */
   overHero: boolean;
+  /** The park's name from Settings, for the logo and the home link. */
+  parkName: string;
 };
 
 /**
@@ -19,7 +21,7 @@ type SiteHeaderProps = {
  * everywhere else it is solid forest. The bar is 5rem tall: the hero page pulls
  * its content up by the same amount so the hero sits behind it.
  */
-export function SiteHeader({ overHero }: SiteHeaderProps) {
+export function SiteHeader({ overHero, parkName }: SiteHeaderProps) {
   const scrolled = useScrolled(24);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -35,10 +37,10 @@ export function SiteHeader({ overHero }: SiteHeaderProps) {
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-6 px-5 sm:px-8 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link
           to="/"
-          aria-label="Mondelos Nature Park, home"
+          aria-label={`${parkName}, home`}
           className="inline-flex min-h-11 items-center justify-self-start rounded-sm"
         >
-          <Logo tone="light" />
+          <Logo tone="light" name={parkName} />
         </Link>
 
         <nav aria-label="Main" className="hidden lg:block">
@@ -86,6 +88,7 @@ export function SiteHeader({ overHero }: SiteHeaderProps) {
 
       {menuOpen ? (
         <MobileMenu
+          parkName={parkName}
           onClose={() => setMenuOpen(false)}
           returnFocusRef={menuButtonRef}
         />

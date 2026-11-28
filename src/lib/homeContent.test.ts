@@ -116,6 +116,12 @@ describe("homeMetaDescription", () => {
       "Mondelos Nature Park in Kawayan, Biliran, Philippines.",
     );
   });
+
+  it("names the given park in the fallback", () => {
+    expect(homeMetaDescription([], "Mondelos Eco Park")).toBe(
+      "Mondelos Eco Park in Kawayan, Biliran, Philippines.",
+    );
+  });
 });
 
 describe("homepage caps", () => {

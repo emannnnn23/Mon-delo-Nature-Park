@@ -10,14 +10,26 @@ import { SiteFooter } from "./SiteFooter";
 import { NAV_LINKS, SiteHeader } from "./SiteHeader";
 
 const settings: SiteSettings = placeholders.settings;
+const PARK = settings.parkName;
 
 function inRouter(ui: ReactNode, path = "/") {
   return render(<MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>);
 }
 
 describe("SiteHeader", () => {
+  it("names the logo and the home link after the park", () => {
+    inRouter(<SiteHeader overHero={false} parkName="Mondelos Eco Park" />);
+    expect(
+      screen.getByRole("link", { name: "Mondelos Eco Park, home" }),
+    ).toHaveAttribute("href", "/");
+    expect(
+      screen.getByRole("img", { name: "Mondelos Eco Park" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("NATURE PARK")).toBeNull();
+  });
+
   it("renders the five nav links and a Plan Your Visit CTA to /visit", () => {
-    inRouter(<SiteHeader overHero={false} />);
+    inRouter(<SiteHeader overHero={false} parkName={PARK} />);
     const nav = screen.getByRole("navigation", { name: "Main" });
     for (const { label, to } of NAV_LINKS) {
       expect(within(nav).getByRole("link", { name: label })).toHaveAttribute(
@@ -31,7 +43,7 @@ describe("SiteHeader", () => {
   });
 
   it("marks only the current page link with aria-current", () => {
-    inRouter(<SiteHeader overHero={false} />, "/gallery");
+    inRouter(<SiteHeader overHero={false} parkName={PARK} />, "/gallery");
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Gallery" })).toHaveAttribute(
       "aria-current",
@@ -43,7 +55,7 @@ describe("SiteHeader", () => {
   });
 
   it("is a dark surface", () => {
-    inRouter(<SiteHeader overHero />);
+    inRouter(<SiteHeader overHero parkName={PARK} />);
     expect(screen.getByRole("banner")).toHaveAttribute("data-surface", "dark");
   });
 });
@@ -51,7 +63,7 @@ describe("SiteHeader", () => {
 describe("MobileMenu", () => {
   it("opens as a dialog with focus inside, and Escape restores focus", async () => {
     const user = userEvent.setup();
-    inRouter(<SiteHeader overHero={false} />);
+    inRouter(<SiteHeader overHero={false} parkName={PARK} />);
     const button = screen.getByRole("button", { name: /open menu/i });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
@@ -70,7 +82,7 @@ describe("MobileMenu", () => {
 
   it("keeps Tab focus inside the dialog", async () => {
     const user = userEvent.setup();
-    inRouter(<SiteHeader overHero={false} />);
+    inRouter(<SiteHeader overHero={false} parkName={PARK} />);
     await user.click(screen.getByRole("button", { name: /open menu/i }));
     const dialog = screen.getByRole("dialog");
     for (let i = 0; i < 12; i++) {
@@ -85,7 +97,7 @@ describe("MobileMenu", () => {
 
   it("closes from the close button and from a link click", async () => {
     const user = userEvent.setup();
-    inRouter(<SiteHeader overHero={false} />);
+    inRouter(<SiteHeader overHero={false} parkName={PARK} />);
     const button = screen.getByRole("button", { name: /open menu/i });
 
     await user.click(button);
@@ -102,7 +114,7 @@ describe("MobileMenu", () => {
 
   it("locks body scroll while open and releases it on close", async () => {
     const user = userEvent.setup();
-    inRouter(<SiteHeader overHero={false} />);
+    inRouter(<SiteHeader overHero={false} parkName={PARK} />);
     await user.click(screen.getByRole("button", { name: /open menu/i }));
     expect(document.body.style.overflow).toBe("hidden");
     await user.keyboard("{Escape}");
@@ -111,6 +123,21 @@ describe("MobileMenu", () => {
 });
 
 describe("SiteFooter", () => {
+  it("shows a custom park name in the logo and the copyright", () => {
+    inRouter(
+      <SiteFooter
+        settings={{ ...settings, parkName: "Mondelos Eco Park" }}
+        year={2031}
+      />,
+    );
+    expect(
+      screen.getByText("© 2031 Mondelos Eco Park. All rights reserved."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Mondelos Eco Park" }),
+    ).toBeInTheDocument();
+  });
+
   it("has no tel: link when phone is null", () => {
     inRouter(
       <SiteFooter settings={{ ...settings, phone: null }} year={2031} />,
@@ -159,7 +186,9 @@ describe("SiteFooter", () => {
     );
     expect(container.querySelector("p.italic")).toBeNull();
     expect(screen.queryByText(/Nature\. Relaxation/)).toBeNull();
-    expect(screen.getByText(/© 2031 Mondelos/)).toBeInTheDocument();
+    expect(
+      screen.getByText("© 2031 Mondelos Nature Park. All rights reserved."),
+    ).toBeInTheDocument();
     unmount();
     const empty = inRouter(
       <SiteFooter settings={{ ...settings, tagline: "" }} year={2031} />,
@@ -287,5 +316,31 @@ describe("PublicLayout", () => {
     expect(screen.getByRole("main")).toHaveAttribute("id", "main");
     expect(screen.getByText("page")).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+  });
+
+  it("passes the park name from settings to the header and the footer", () => {
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => (
+          <PublicLayout
+            settings={{ ...settings, parkName: "Mondelos Eco Park" }}
+            announcement={null}
+            overHero={false}
+            year={2031}
+          >
+            <p>page</p>
+          </PublicLayout>
+        ),
+      },
+    ]);
+    render(<Stub />);
+    expect(
+      screen.getByRole("link", { name: "Mondelos Eco Park, home" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("© 2031 Mondelos Eco Park. All rights reserved."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Nature Park/i)).toBeNull();
   });
 });

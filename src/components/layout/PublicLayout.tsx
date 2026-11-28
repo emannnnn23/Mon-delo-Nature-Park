@@ -36,7 +36,7 @@ export function PublicLayout({
       </a>
       <NavigationProgress />
       <AnnouncementStrip announcement={announcement} />
-      <SiteHeader overHero={overHero} />
+      <SiteHeader overHero={overHero} parkName={settings.parkName} />
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
         {children}
       </main>

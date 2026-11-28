@@ -5,6 +5,7 @@ import type {
   SiteSettings,
   Testimonial,
 } from "../types/content";
+import { SITE_NAME } from "./siteName";
 
 export type HomePageProps = {
   settings: SiteSettings;
@@ -29,8 +30,6 @@ export const MAX_FEATURED_ATTRACTIONS = 3;
 /** How many featured gallery photos the homepage shows. */
 export const MAX_GALLERY_IMAGES = 5;
 const MAX_META_DESCRIPTION = 155;
-const FALLBACK_DESCRIPTION =
-  "Mondelos Nature Park in Kawayan, Biliran, Philippines.";
 
 /** Picks what the homepage shows from the published content. */
 export function selectHomeContent(source: HomeContentSource): HomePageProps {
@@ -67,7 +66,12 @@ export function truncateText(text: string, max: number): string {
 }
 
 /** Meta description for the homepage: the intro body, at most 155 characters. */
-export function homeMetaDescription(sections: PageSection[]): string {
+export function homeMetaDescription(
+  sections: PageSection[],
+  parkName: string = SITE_NAME,
+): string {
   const body = findSection(sections, "intro")?.body;
-  return body ? truncateText(body, MAX_META_DESCRIPTION) : FALLBACK_DESCRIPTION;
+  return body
+    ? truncateText(body, MAX_META_DESCRIPTION)
+    : `${parkName} in Kawayan, Biliran, Philippines.`;
 }

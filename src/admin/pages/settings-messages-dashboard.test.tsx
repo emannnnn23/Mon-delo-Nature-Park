@@ -137,7 +137,7 @@ describe("SettingsPage", () => {
     expect(screen.getByLabelText(/^Tagline/)).toHaveValue("Rest easy.");
     expect(
       screen.getByText(
-        "Used for search engines and map labels. The name in the site header and page titles is part of the site design.",
+        "Shown in the site header, page titles, footer and search results.",
       ),
     ).toBeInTheDocument();
     expect(

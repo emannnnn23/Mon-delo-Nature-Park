@@ -1,15 +1,33 @@
+import { SITE_NAME } from "~/lib/siteName";
 import type { Tone } from "./Eyebrow";
 
 type LogoProps = {
   /** "light" = ivory text for dark backgrounds, "dark" = forest text for light ones. */
   tone?: Tone;
   className?: string;
+  /** The park's name from Settings; the built-in name when none is loaded. */
+  name?: string;
 };
 
 const GOLD = "#d6aa55";
 
-/** Mondelos mark (sun over a gold ridge and green hills) with the wordmark. */
-export function Logo({ tone = "dark", className = "" }: LogoProps) {
+/**
+ * Splits a park name over the two wordmark lines: the first word on the large
+ * line, the rest on the small one ("Mondelos" / "Nature Park"). A one-word
+ * name has no second line.
+ */
+function wordmarkLines(name: string): [string, string] {
+  const [first = "", ...rest] = name.trim().split(/\s+/);
+  return [first, rest.join(" ")];
+}
+
+/** Park mark (sun over a gold ridge and green hills) with the park's name as wordmark. */
+export function Logo({
+  tone = "dark",
+  className = "",
+  name = SITE_NAME,
+}: LogoProps) {
+  const [top, bottom] = wordmarkLines(name);
   const isLight = tone === "light";
   const hillBack = isLight ? "#4f8a63" : "#244b3a";
   const hillFront = isLight ? "#7fb48c" : "#183f32";
@@ -17,7 +35,7 @@ export function Logo({ tone = "dark", className = "" }: LogoProps) {
   return (
     <span
       role="img"
-      aria-label="Mondelos Nature Park"
+      aria-label={name}
       className={`inline-flex items-center gap-3 ${className}`.trim()}
     >
       <svg
@@ -43,15 +61,17 @@ export function Logo({ tone = "dark", className = "" }: LogoProps) {
             isLight ? "text-ivory-50" : "text-forest-900"
           }`}
         >
-          MONDELOS
+          {top.toUpperCase()}
         </span>
-        <span
-          className={`mt-1.5 font-sans text-[0.6875rem] font-medium tracking-[0.34em] ${
-            isLight ? "text-ivory-50/80" : "text-earth-700"
-          }`}
-        >
-          NATURE PARK
-        </span>
+        {bottom ? (
+          <span
+            className={`mt-1.5 font-sans text-[0.6875rem] font-medium tracking-[0.34em] ${
+              isLight ? "text-ivory-50/80" : "text-earth-700"
+            }`}
+          >
+            {bottom.toUpperCase()}
+          </span>
+        ) : null}
       </span>
     </span>
   );

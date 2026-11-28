@@ -1,15 +1,22 @@
 import { placeholders } from "~/content/placeholders";
 import { findSection } from "~/lib/homeContent";
-import { buildMeta, defaultShareImage, SITE_URL } from "~/lib/meta";
+import {
+  buildMeta,
+  defaultShareImage,
+  parkNameFromMatches,
+  SITE_URL,
+} from "~/lib/meta";
 import { loadForBuild, loadForClient } from "~/lib/routeData";
 import { GalleryPage } from "~/pages/GalleryPage";
 
 import type { Route } from "./+types/gallery";
 
 export function meta({ matches }: Route.MetaArgs) {
+  const siteName = parkNameFromMatches(matches);
   return buildMeta({
     title: "Gallery",
-    description: "Photos of Mondelos Nature Park in Kawayan, Biliran.",
+    description: `Photos of ${siteName} in Kawayan, Biliran.`,
+    siteName,
     path: "/gallery",
     image: defaultShareImage(matches),
     siteUrl: SITE_URL,

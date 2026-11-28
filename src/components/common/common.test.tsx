@@ -190,6 +190,22 @@ describe("ResponsiveImage", () => {
 });
 
 describe("Logo", () => {
+  it("shows a custom park name, split over the two wordmark lines", () => {
+    const { container } = render(<Logo name="Mondelos Eco Park" />);
+    expect(
+      screen.getByRole("img", { name: "Mondelos Eco Park" }),
+    ).toBeInTheDocument();
+    const lines = container.querySelectorAll("[aria-hidden] > span");
+    expect(lines[0]).toHaveTextContent("MONDELOS");
+    expect(lines[1]).toHaveTextContent("ECO PARK");
+  });
+
+  it("shows one line for a one-word name", () => {
+    const { container } = render(<Logo name="Mondelos" />);
+    expect(screen.getByRole("img", { name: "Mondelos" })).toBeInTheDocument();
+    expect(container.querySelectorAll("[aria-hidden] > span")).toHaveLength(1);
+  });
+
   it("has an accessible name", () => {
     render(<Logo tone="dark" />);
     expect(

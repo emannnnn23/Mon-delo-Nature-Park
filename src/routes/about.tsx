@@ -1,14 +1,21 @@
 import { placeholders } from "~/content/placeholders";
-import { buildMeta, defaultShareImage, SITE_URL } from "~/lib/meta";
+import {
+  buildMeta,
+  defaultShareImage,
+  parkNameFromMatches,
+  SITE_URL,
+} from "~/lib/meta";
 import { loadForBuild, loadForClient } from "~/lib/routeData";
 import { AboutPage } from "~/pages/AboutPage";
 
 import type { Route } from "./+types/about";
 
 export function meta({ matches }: Route.MetaArgs) {
+  const siteName = parkNameFromMatches(matches);
   return buildMeta({
     title: "About the Park",
-    description: "About Mondelos Nature Park in Kawayan, Biliran.",
+    description: `About ${siteName} in Kawayan, Biliran.`,
+    siteName,
     path: "/about",
     image: defaultShareImage(matches),
     siteUrl: SITE_URL,

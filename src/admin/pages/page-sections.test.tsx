@@ -419,6 +419,44 @@ describe("PageSectionsPage", () => {
     ).toBeEnabled();
   });
 
+  it("drops the restored-draft notice once the owner has put the text back", async () => {
+    sessionStorage.setItem(
+      "mondelos-admin-draft:page-section:id-hero",
+      JSON.stringify({
+        eyebrow: "",
+        heading: "Find Your Peace in Nature.!",
+        body: "",
+        ctaLabel: "",
+        ctaHref: "",
+        mediaId: null,
+        isPublished: true,
+      }),
+    );
+    renderPage();
+    const region = screen.getByRole("region", { name: /Top banner/ });
+    const title = await within(region).findByDisplayValue(
+      "Find Your Peace in Nature.!",
+    );
+    expect(within(region).getByRole("status")).toBeInTheDocument();
+    await userEvent.type(title, "{Backspace}");
+    expect(title).toHaveValue("Find Your Peace in Nature.");
+    expect(within(region).queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("has no main or navigation landmark of its own, and uniquely named regions", () => {
+    renderPage([hero, intro]);
+    expect(screen.queryAllByRole("main")).toHaveLength(0);
+    expect(screen.queryAllByRole("navigation")).toHaveLength(0);
+    const names = screen
+      .getAllByRole("region")
+      .map(
+        (r) =>
+          r.getAttribute("aria-label") ?? r.getAttribute("aria-labelledby"),
+      );
+    expect(names.every(Boolean)).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it("shows the chosen photo and lets the owner remove it", async () => {
     renderPage([section("hero", { media_id: "lagoon" })]);
     const region = screen.getByRole("region", { name: /Top banner/ });

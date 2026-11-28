@@ -9,7 +9,7 @@ import {
   markConfirmed,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { AdminError } from "~/services/admin/errors";
@@ -24,7 +24,7 @@ vi.mock("~/services/admin/crud", () => ({
   markConfirmed: vi.fn(),
   nextSortOrder: vi.fn(),
   setPublished: vi.fn(),
-  swapOrder: vi.fn(),
+  saveOrder: vi.fn(),
   updateRow: vi.fn(),
 }));
 
@@ -122,7 +122,7 @@ afterEach(() => {
     markConfirmed,
     nextSortOrder,
     setPublished,
-    swapOrder,
+    saveOrder,
     updateRow,
   ]) {
     vi.mocked(fn).mockReset();
@@ -219,13 +219,16 @@ describe("AttractionsListPage", () => {
     );
   });
 
-  it("reorders through swapOrder with the full rows, within the tab", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+  it("reorders through saveOrder, within the tab", async () => {
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     renderList();
     await userEvent.click(
       screen.getByRole("button", { name: "Move Beautiful Gardens down" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith("attractions", rows[0], rows[1]);
+    expect(saveOrder).toHaveBeenCalledWith("attractions", [
+      { id: rows[0].id, sort_order: 2, was: 1 },
+      { id: rows[1].id, sort_order: 1, was: 2 },
+    ]);
     await waitFor(() => {
       const names = screen
         .getAllByRole("rowheader")
@@ -771,17 +774,24 @@ describe("AttractionFormPage", () => {
         );
       });
 
-      it("reorders with swapOrder on the full rows", async () => {
-        vi.mocked(swapOrder).mockResolvedValue(undefined);
+      it("reorders with saveOrder", async () => {
+        vi.mocked(saveOrder).mockResolvedValue(undefined);
         renderForm({ row: saved, images: [first, second] });
         await userEvent.click(
           screen.getByRole("button", { name: "Move photo 1 down" }),
         );
-        expect(swapOrder).toHaveBeenCalledWith(
-          "attraction_images",
-          first,
-          second,
-        );
+        expect(saveOrder).toHaveBeenCalledWith("attraction_images", [
+          {
+            id: first.id,
+            sort_order: second.sort_order,
+            was: first.sort_order,
+          },
+          {
+            id: second.id,
+            sort_order: first.sort_order,
+            was: second.sort_order,
+          },
+        ]);
         await waitFor(() =>
           expect(
             screen.getByRole("button", { name: "Move photo 2 up" }),

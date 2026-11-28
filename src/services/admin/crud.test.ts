@@ -10,7 +10,7 @@ import {
   markConfirmed,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "./crud";
 
@@ -254,79 +254,72 @@ describe("deleteRow", () => {
   });
 });
 
-describe("swapOrder", () => {
-  const a = { id: "a", sort_order: 1 };
-  const b = { id: "b", sort_order: 2 };
+describe("saveOrder", () => {
+  const changes = [
+    { id: "a", sort_order: 2, was: 1 },
+    { id: "b", sort_order: 1, was: 2 },
+  ];
+  const updates = () => fake.state.calls.filter((c) => c.op === "update");
+  const targets = () =>
+    fake.state.calls.filter((c) => c.op === "eq").map((c) => c.args[1]);
 
-  it("swaps the two sort_order values with two updates", async () => {
+  it("writes each new sort_order, one update per row", async () => {
     fake.state.results = [ok([{ id: "a" }]), ok([{ id: "b" }])];
-    await swapOrder("faqs", a, b);
-    const updates = fake.state.calls.filter((c) => c.op === "update");
-    expect(updates.map((c) => c.args[0])).toEqual([
+    await saveOrder("faqs", changes);
+    expect(updates().map((c) => c.args[0])).toEqual([
       { sort_order: 2 },
       { sort_order: 1 },
     ]);
+    expect(targets()).toEqual(["a", "b"]);
   });
 
-  it("reverts the first update when the second fails", async () => {
+  it("does nothing for an empty list", async () => {
+    await saveOrder("faqs", []);
+    expect(fake.state.calls).toEqual([]);
+  });
+
+  it("puts the earlier rows back when a later update fails", async () => {
     fake.state.results = [ok([{ id: "a" }]), fail("42501"), ok([{ id: "a" }])];
-    const err = await swapOrder("faqs", a, b).catch((e: unknown) => e);
+    const err = await saveOrder("faqs", changes).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AdminError);
-    const updates = fake.state.calls.filter((c) => c.op === "update");
-    expect(updates).toHaveLength(3);
-    expect(updates[2].args[0]).toEqual({ sort_order: 1 });
-    const eqs = fake.state.calls.filter((c) => c.op === "eq");
-    expect(eqs.map((c) => c.args[1])).toEqual(["a", "b", "a"]);
+    expect(updates()).toHaveLength(3);
+    expect(updates()[2].args[0]).toEqual({ sort_order: 1 });
+    expect(targets()).toEqual(["a", "b", "a"]);
   });
 
-  it("still throws the original error if the revert also fails", async () => {
+  it("still throws the original error if putting a row back also fails", async () => {
     fake.state.results = [ok([{ id: "a" }]), fail("23514"), fail("XX000")];
-    await expect(swapOrder("faqs", a, b)).rejects.toMatchObject({
+    await expect(saveOrder("faqs", changes)).rejects.toMatchObject({
       code: "23514",
     });
   });
 
   it("does not attempt a revert when the first update fails", async () => {
     fake.state.results = [fail("XX000")];
-    await expect(swapOrder("faqs", a, b)).rejects.toBeInstanceOf(AdminError);
-    expect(fake.state.calls.filter((c) => c.op === "update")).toHaveLength(1);
-  });
-});
-
-describe("swapOrder with equal sort_order", () => {
-  it("moves one row so the order actually changes (a was first, so it goes after b)", async () => {
-    fake.state.results = [ok([{ id: "a" }])];
-    await swapOrder(
-      "faqs",
-      { id: "a", sort_order: 3, created_at: "2026-01-01" },
-      { id: "b", sort_order: 3, created_at: "2026-01-02" },
-    );
-    const updates = fake.state.calls.filter((c) => c.op === "update");
-    expect(updates).toHaveLength(1);
-    expect(updates[0].args[0]).toEqual({ sort_order: 4 });
-    expect(call("eq")?.args).toEqual(["id", "a"]);
+    await expect(saveOrder("faqs", changes)).rejects.toBeInstanceOf(AdminError);
+    expect(updates()).toHaveLength(1);
   });
 
-  it("moves b after a when b was created first", async () => {
-    fake.state.results = [ok([{ id: "b" }])];
-    await swapOrder(
-      "faqs",
-      { id: "a", sort_order: 3, created_at: "2026-01-02" },
-      { id: "b", sort_order: 3, created_at: "2026-01-01" },
-    );
-    expect(call("eq")?.args).toEqual(["id", "b"]);
-    expect(call("update")?.args[0]).toEqual({ sort_order: 4 });
-  });
-
-  it("without created_at, treats a as first", async () => {
-    fake.state.results = [ok([{ id: "a" }])];
-    await swapOrder(
-      "faqs",
-      { id: "a", sort_order: 0 },
-      { id: "b", sort_order: 0 },
-    );
-    expect(call("eq")?.args).toEqual(["id", "a"]);
-    expect(call("update")?.args[0]).toEqual({ sort_order: 1 });
+  it("reverts every earlier row of a longer renumbering, newest first", async () => {
+    const three = [
+      { id: "a", sort_order: 10, was: 0 },
+      { id: "b", sort_order: 30, was: 0 },
+      { id: "c", sort_order: 20, was: 0 },
+    ];
+    fake.state.results = [
+      ok([{ id: "a" }]),
+      ok([{ id: "b" }]),
+      fail("XX000"),
+      ok([{ id: "b" }]),
+      ok([{ id: "a" }]),
+    ];
+    await expect(saveOrder("faqs", three)).rejects.toBeInstanceOf(AdminError);
+    expect(targets()).toEqual(["a", "b", "c", "b", "a"]);
+    expect(
+      updates()
+        .slice(3)
+        .map((c) => c.args[0]),
+    ).toEqual([{ sort_order: 0 }, { sort_order: 0 }]);
   });
 });
 

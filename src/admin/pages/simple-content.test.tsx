@@ -15,7 +15,7 @@ import {
   insertRow,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { AdminError } from "~/services/admin/errors";
@@ -31,7 +31,7 @@ vi.mock("~/services/admin/crud", () => ({
   insertRow: vi.fn(),
   nextSortOrder: vi.fn(),
   setPublished: vi.fn(),
-  swapOrder: vi.fn(),
+  saveOrder: vi.fn(),
   updateRow: vi.fn(),
 }));
 
@@ -98,7 +98,7 @@ const mocks = [
   insertRow,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 ];
 
@@ -332,16 +332,15 @@ describe("TestimonialsPage", () => {
   });
 
   it("moves a testimonial down", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     renderPage(<TestimonialsPage testimonials={rows} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Move Guest 1 down" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith(
-      "testimonials",
-      expect.objectContaining({ id: "1" }),
-      expect.objectContaining({ id: "2" }),
-    );
+    expect(saveOrder).toHaveBeenCalledWith("testimonials", [
+      { id: "1", sort_order: 2, was: 1 },
+      { id: "2", sort_order: 1, was: 2 },
+    ]);
     await screen.findByRole("button", { name: "Move Guest 1 up" });
   });
 
@@ -805,8 +804,41 @@ describe("FaqsPage", () => {
     expect(screen.getByText("Every day from 8 am.")).toBeInTheDocument();
   });
 
+  it("moves a question when three of them share the same order", async () => {
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
+    const tied = ["1", "2", "3"].map((id) => faq(id, { sort_order: 0 }));
+    renderPage(<FaqsPage faqs={tied} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Move Question 3? up" }),
+    );
+    expect(saveOrder).toHaveBeenCalledWith("faqs", [
+      { id: "1", sort_order: 10, was: 0 },
+      { id: "2", sort_order: 30, was: 0 },
+      { id: "3", sort_order: 20, was: 0 },
+    ]);
+    await vi.waitFor(() => {
+      const names = screen
+        .getAllByRole("rowheader")
+        .map((h) => h.textContent ?? "");
+      expect(names.map((n) => n.match(/Question (\d)\?/)?.[1])).toEqual([
+        "1",
+        "3",
+        "2",
+      ]);
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Move Question 1? down" }),
+    );
+    expect(saveOrder).toHaveBeenLastCalledWith("faqs", [
+      { id: "1", sort_order: 20, was: 10 },
+      { id: "3", sort_order: 10, was: 20 },
+    ]);
+  });
+
   it("moves, switches on and deletes", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     vi.mocked(setPublished).mockResolvedValue({
       ...rows[0],
       is_published: true,
@@ -817,11 +849,10 @@ describe("FaqsPage", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Move Question 2? up" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith(
-      "faqs",
-      expect.objectContaining({ id: "2" }),
-      expect.objectContaining({ id: "1" }),
-    );
+    expect(saveOrder).toHaveBeenCalledWith("faqs", [
+      { id: "1", sort_order: 2, was: 1 },
+      { id: "2", sort_order: 1, was: 2 },
+    ]);
 
     await userEvent.click(
       screen.getByRole("switch", { name: /Publish Question 1\? on website/ }),

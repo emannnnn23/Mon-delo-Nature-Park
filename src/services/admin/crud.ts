@@ -1,3 +1,4 @@
+import type { OrderChange } from "~/admin/lib/reorder";
 import { getSupabase } from "~/lib/supabase";
 import type { Insert, Row, Update } from "~/types/db-helpers";
 
@@ -182,45 +183,33 @@ export async function deleteRow<T extends ContentTable>(
   if (!Array.isArray(data) || data.length === 0) throw await explainNoRows();
 }
 
-type OrderRef = { id: string; sort_order: number; created_at?: string };
-
 /**
- * Swaps the position of two rows. Normally that is two updates exchanging their
- * `sort_order`; if the second fails the first is put back (a best effort: if
- * that also fails, the original error is still the one thrown).
- *
- * Equal `sort_order` values cannot be exchanged (that changes nothing), so one
- * row is moved just after the other with a single update. Lists break ties by
- * `created_at`, so pass `created_at` on both refs (rows can be passed as they
- * are) and the one that currently sorts first is the one that moves; without
- * it `a` is assumed to be first. A third row already at `sort_order + 1` would
- * still tie with the moved one: use `nextSortOrder` on insert to avoid ties.
+ * Writes the new `sort_order` of each row, one update per row, in order. If an
+ * update fails the rows already written are put back, newest first (a best
+ * effort: if that also fails, the original error is still the one thrown).
+ * Build the changes with `planMove` from `~/admin/lib/reorder`, which also
+ * renumbers rows that share a `sort_order`.
  */
-export async function swapOrder<T extends SortableTable>(
+export async function saveOrder<T extends SortableTable>(
   table: T,
-  a: OrderRef,
-  b: OrderRef,
+  changes: OrderChange[],
 ): Promise<void> {
   const order = (sort_order: number) => ({ sort_order }) as Update<T>;
-  if (a.sort_order === b.sort_order) {
-    const aSortsFirst =
-      a.created_at === undefined ||
-      b.created_at === undefined ||
-      a.created_at <= b.created_at;
-    const mover = aSortsFirst ? a : b;
-    await updateRow(table, mover.id, order(mover.sort_order + 1));
-    return;
-  }
-  await updateRow(table, a.id, order(b.sort_order));
-  try {
-    await updateRow(table, b.id, order(a.sort_order));
-  } catch (e) {
+  const written: OrderChange[] = [];
+  for (const change of changes) {
     try {
-      await updateRow(table, a.id, order(a.sort_order));
-    } catch {
-      // Nothing more to do: report the failure that started this.
+      await updateRow(table, change.id, order(change.sort_order));
+    } catch (e) {
+      for (const done of written.reverse()) {
+        try {
+          await updateRow(table, done.id, order(done.was));
+        } catch {
+          // Nothing more to do: report the failure that started this.
+        }
+      }
+      throw e as AdminError;
     }
-    throw e as AdminError;
+    written.push(change);
   }
 }
 

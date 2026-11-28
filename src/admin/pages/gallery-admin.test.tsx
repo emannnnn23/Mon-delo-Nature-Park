@@ -9,7 +9,7 @@ import {
   markConfirmed,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { AdminError } from "~/services/admin/errors";
@@ -23,7 +23,7 @@ vi.mock("~/services/admin/crud", () => ({
   markConfirmed: vi.fn(),
   nextSortOrder: vi.fn(),
   setPublished: vi.fn(),
-  swapOrder: vi.fn(),
+  saveOrder: vi.fn(),
   updateRow: vi.fn(),
 }));
 
@@ -123,7 +123,7 @@ afterEach(() => {
     markConfirmed,
     nextSortOrder,
     setPublished,
-    swapOrder,
+    saveOrder,
     updateRow,
   ]) {
     vi.mocked(fn).mockReset();
@@ -379,7 +379,7 @@ describe("Photos tab: the grid", () => {
   });
 
   it("reorders with the full rows, left and right", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     renderGallery({ images: [a, b, c] });
     expect(
       screen.getByRole("button", { name: "Move photo 1 left" }),
@@ -387,7 +387,10 @@ describe("Photos tab: the grid", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Move photo 1 right" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith("gallery_images", a, b);
+    expect(saveOrder).toHaveBeenCalledWith("gallery_images", [
+      { id: "a", sort_order: 2, was: 1 },
+      { id: "b", sort_order: 1, was: 2 },
+    ]);
     await waitFor(() =>
       expect(labels()).toEqual([
         "Water over the rocks",
@@ -640,7 +643,7 @@ describe("Photos tab: filter by category", () => {
   });
 
   it("numbers and reorders photos within the filtered view", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     const two = [
       image("a", { caption: "Mist", sort_order: 1, category_id: WATERFALLS }),
       image("b", { caption: "Ridge", sort_order: 2 }),
@@ -657,7 +660,10 @@ describe("Photos tab: filter by category", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Move photo 1 right" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith("gallery_images", two[0], two[2]);
+    expect(saveOrder).toHaveBeenCalledWith("gallery_images", [
+      { id: "a", sort_order: 3, was: 1 },
+      { id: "c", sort_order: 1, was: 3 },
+    ]);
   });
 });
 
@@ -754,7 +760,7 @@ describe("Categories tab", () => {
       ...categories[1],
       is_published: true,
     });
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     renderCategories();
     await userEvent.click(
       screen.getByRole("switch", { name: /^Publish Trails on website/ }),
@@ -767,11 +773,10 @@ describe("Categories tab", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Move Waterfalls down" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith(
-      "gallery_categories",
-      categories[0],
-      { ...categories[1], is_published: true },
-    );
+    expect(saveOrder).toHaveBeenCalledWith("gallery_categories", [
+      { id: categories[0].id, sort_order: 2, was: 1 },
+      { id: categories[1].id, sort_order: 1, was: 2 },
+    ]);
     await waitFor(() => {
       const names = screen
         .getAllByRole("rowheader")

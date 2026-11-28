@@ -22,7 +22,7 @@ import { MediaUploader } from "~/admin/components/MediaUploader";
 import { useToast } from "~/admin/components/Toast";
 import { useUnsavedChanges } from "~/admin/hooks/useUnsavedChanges";
 import { HIDDEN_CATEGORY_HINT, categoryLabel } from "~/admin/lib/categoryLabel";
-import { applySwap, neighbour, sortRows } from "~/admin/lib/reorder";
+import { applyOrder, planMove, sortRows } from "~/admin/lib/reorder";
 import { Button } from "~/components/common/Button";
 import { MAX_GALLERY_IMAGES } from "~/lib/homeContent";
 import {
@@ -31,7 +31,7 @@ import {
   markConfirmed,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { toFriendlyError } from "~/services/admin/errors";
@@ -304,12 +304,12 @@ export function GalleryPage({
     }, "photo");
 
   const handleMove = (image: ImageRow, direction: "up" | "down") => {
-    const other = neighbour(shown, image, direction);
-    if (!other) return;
+    const changes = planMove(shown, image, direction);
+    if (changes.length === 0) return;
     refocus.current = { kind: "move", id: image.id, direction };
     void run(async () => {
-      await swapOrder("gallery_images", image, other);
-      setImages((cur) => applySwap(cur, image, other));
+      await saveOrder("gallery_images", changes);
+      setImages((cur) => applyOrder(cur, changes));
     }, "photo");
   };
 
@@ -351,11 +351,11 @@ export function GalleryPage({
     item: CategoryRow,
     direction: "up" | "down",
   ) => {
-    const other = neighbour(categories, item, direction);
-    if (!other) return;
+    const changes = planMove(categories, item, direction);
+    if (changes.length === 0) return;
     void run(async () => {
-      await swapOrder("gallery_categories", item, other);
-      setCategories((cur) => applySwap(cur, item, other));
+      await saveOrder("gallery_categories", changes);
+      setCategories((cur) => applyOrder(cur, changes));
     }, "category");
   };
 

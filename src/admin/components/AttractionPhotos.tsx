@@ -8,14 +8,14 @@ import { MediaUploader } from "~/admin/components/MediaUploader";
 import { ReorderButtons } from "~/admin/components/ReorderButtons";
 import { useToast } from "~/admin/components/Toast";
 import { mediaPreviewUrl } from "~/admin/lib/mediaImage";
-import { applySwap, neighbour, sortRows } from "~/admin/lib/reorder";
+import { applyOrder, planMove, sortRows } from "~/admin/lib/reorder";
 import { Button } from "~/components/common/Button";
 import { useFormDraft } from "~/hooks/useFormDraft";
 import {
   deleteRow,
   insertRow,
   nextSortOrder,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { toFriendlyError } from "~/services/admin/errors";
@@ -158,11 +158,11 @@ export function AttractionPhotos({
     });
 
   const handleReorder = (image: ImageRow, direction: "up" | "down") => {
-    const other = neighbour(images, image, direction);
-    if (!other) return;
+    const changes = planMove(images, image, direction);
+    if (changes.length === 0) return;
     void run(async () => {
-      await swapOrder("attraction_images", image, other);
-      setImages((cur) => applySwap(cur, image, other));
+      await saveOrder("attraction_images", changes);
+      setImages((cur) => applyOrder(cur, changes));
     });
   };
 

@@ -4,11 +4,11 @@ import { useSearchParams } from "react-router";
 
 import { CrudList } from "~/admin/components/CrudList";
 import { useToast } from "~/admin/components/Toast";
-import { applySwap, neighbour, sortRows } from "~/admin/lib/reorder";
+import { applyOrder, planMove, sortRows } from "~/admin/lib/reorder";
 import { Button } from "~/components/common/Button";
 import { SampleTag } from "~/components/common/SampleTag";
 import { MAX_FEATURED_ATTRACTIONS } from "~/lib/homeContent";
-import { deleteRow, setPublished, swapOrder } from "~/services/admin/crud";
+import { deleteRow, saveOrder, setPublished } from "~/services/admin/crud";
 import { toFriendlyError } from "~/services/admin/errors";
 import type { AttractionKind } from "~/types/content";
 import type { Row } from "~/types/db-helpers";
@@ -123,11 +123,11 @@ export function AttractionsListPage({ rows }: AttractionsListPageProps) {
     });
 
   const handleReorder = (item: AttractionRow, direction: "up" | "down") => {
-    const other = neighbour(shown, item, direction);
-    if (!other) return Promise.resolve();
+    const changes = planMove(shown, item, direction);
+    if (changes.length === 0) return Promise.resolve();
     return run(async () => {
-      await swapOrder("attractions", item, other);
-      setCurrent((cur) => applySwap(cur, item, other));
+      await saveOrder("attractions", changes);
+      setCurrent((cur) => applyOrder(cur, changes));
     });
   };
 

@@ -102,6 +102,22 @@ describe("AdminLayout sign-out with unsaved changes", () => {
     expect(screen.queryByText("Saved earlier.")).not.toBeInTheDocument();
   });
 
+  it("keeps the phone menu's backdrop clickable while the page behind is inert", async () => {
+    renderLayout();
+    await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    const menu = screen.getByRole("dialog", { name: "Admin menu" });
+    const backdrop = menu.previousElementSibling as HTMLElement;
+    expect(backdrop).toHaveAttribute("aria-hidden", "true");
+    expect(backdrop.closest("[inert]")).toBeNull();
+    expect(
+      screen.getByRole("main", { hidden: true }).closest("[inert]"),
+    ).not.toBeNull();
+    await userEvent.click(backdrop);
+    expect(
+      screen.queryByRole("dialog", { name: "Admin menu" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("closes the phone menu before signing out", async () => {
     renderLayout();
     await userEvent.click(screen.getByRole("button", { name: "Open menu" }));

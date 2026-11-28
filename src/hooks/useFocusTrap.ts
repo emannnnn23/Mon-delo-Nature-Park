@@ -85,6 +85,13 @@ type FocusTrapOptions = {
    * focused when the trap activated.
    */
   returnFocusRef?: RefObject<HTMLElement | null>;
+  /**
+   * The full-screen wrapper that holds the dialog and its click-away
+   * backdrop. The page is made inert from this element outwards, so the
+   * backdrop (a sibling of the panel inside the wrapper) stays clickable.
+   * Without it the walk starts at the panel itself.
+   */
+  overlayRef?: RefObject<HTMLElement | null>;
 };
 
 /**
@@ -96,7 +103,7 @@ export function useFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
   active: boolean,
   onEscape: () => void,
-  { initialFocusRef, returnFocusRef }: FocusTrapOptions = {},
+  { initialFocusRef, returnFocusRef, overlayRef }: FocusTrapOptions = {},
 ) {
   const onEscapeRef = useRef(onEscape);
   useEffect(() => {
@@ -112,8 +119,8 @@ export function useFocusTrap(
         : null);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const dialog = containerRef.current;
-    const inerted = dialog ? makeBackgroundInert(dialog) : [];
+    const inertFrom = overlayRef?.current ?? containerRef.current;
+    const inerted = inertFrom ? makeBackgroundInert(inertFrom) : [];
     initialFocusRef?.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -159,5 +166,5 @@ export function useFocusTrap(
       for (const element of inerted) element.removeAttribute("inert");
       returnTo?.focus();
     };
-  }, [active, containerRef, initialFocusRef, returnFocusRef]);
+  }, [active, containerRef, initialFocusRef, returnFocusRef, overlayRef]);
 }

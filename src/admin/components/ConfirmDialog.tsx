@@ -36,6 +36,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -44,7 +45,10 @@ export function ConfirmDialog({
   const cancel = () => {
     if (!busy) onCancel();
   };
-  useFocusTrap(panelRef, open, cancel, { initialFocusRef: cancelRef });
+  useFocusTrap(panelRef, open, cancel, {
+    initialFocusRef: cancelRef,
+    overlayRef,
+  });
 
   // Both buttons are disabled while busy, which would drop focus to the page
   // behind the dialog: park it on the panel instead.
@@ -55,7 +59,10 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-ink-900/60"

@@ -26,6 +26,7 @@ export function MobileMenu({
   onClose,
   returnFocusRef,
 }: MobileMenuProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -36,6 +37,7 @@ export function MobileMenu({
   useFocusTrap(panelRef, true, onClose, {
     initialFocusRef: closeRef,
     returnFocusRef,
+    overlayRef,
   });
 
   useEffect(() => {
@@ -56,7 +58,7 @@ export function MobileMenu({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden">
+    <div ref={overlayRef} className="fixed inset-0 z-50 lg:hidden">
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-ink-900/60"

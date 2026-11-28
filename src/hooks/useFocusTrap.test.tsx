@@ -222,3 +222,36 @@ describe("useFocusTrap: background", () => {
     expect(main).not.toHaveAttribute("inert");
   });
 });
+
+describe("useFocusTrap: overlay wrapper", () => {
+  function Overlay({ open }: { open: boolean }) {
+    const overlayRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    useFocusTrap(panelRef, open, () => {}, { overlayRef });
+    return (
+      <div>
+        <main data-testid="main">Main</main>
+        <div ref={overlayRef} data-testid="overlay">
+          <div data-testid="backdrop" aria-hidden="true" />
+          <div ref={panelRef} role="dialog" data-testid="panel">
+            <button type="button">Close</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  it("keeps the backdrop beside the panel clickable while the rest of the page is inert", () => {
+    render(<Overlay open />);
+    expect(screen.getByTestId("main")).toHaveAttribute("inert");
+    expect(screen.getByTestId("backdrop")).not.toHaveAttribute("inert");
+    expect(screen.getByTestId("panel")).not.toHaveAttribute("inert");
+    expect(screen.getByTestId("overlay")).not.toHaveAttribute("inert");
+  });
+
+  it("restores everything it changed on close", () => {
+    const { rerender } = render(<Overlay open />);
+    rerender(<Overlay open={false} />);
+    expect(document.querySelector("[inert]")).toBeNull();
+  });
+});

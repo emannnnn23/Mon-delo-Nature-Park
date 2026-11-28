@@ -102,12 +102,16 @@ type PhoneMenuProps = SidebarContentProps & { onClose: () => void };
 
 /** Dialog version of the sidebar, mounted only while open. */
 function PhoneMenu({ onClose, onNavigate, ...rest }: PhoneMenuProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useFocusTrap(panelRef, true, onClose, { initialFocusRef: closeRef });
+  useFocusTrap(panelRef, true, onClose, {
+    initialFocusRef: closeRef,
+    overlayRef,
+  });
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden">
+    <div ref={overlayRef} className="fixed inset-0 z-50 lg:hidden">
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-ink-900/60"

@@ -321,6 +321,23 @@ describe("ConfirmDialog", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
+  it("keeps its backdrop clickable (not inert) and cancels when it is clicked", async () => {
+    const onCancel = vi.fn();
+    render(<Harness onCancel={onCancel} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open it" }));
+    const dialog = screen.getByRole("dialog");
+    const backdrop = dialog.previousElementSibling as HTMLElement;
+    expect(backdrop).toHaveAttribute("aria-hidden", "true");
+    expect(backdrop.closest("[inert]")).toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: "Open it", hidden: true })
+        .closest("[inert]"),
+    ).not.toBeNull();
+    await userEvent.click(backdrop);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it("confirms with the confirm button", async () => {
     const onConfirm = vi.fn();
     render(<Harness onConfirm={onConfirm} />);

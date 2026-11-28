@@ -220,6 +220,19 @@ describe("MobileMenu", () => {
     expect(button).toHaveFocus();
   });
 
+  it("keeps the dimmed backdrop clickable and closes the menu when it is clicked", async () => {
+    const user = userEvent.setup();
+    inRouter(<SiteHeader overHero={false} parkName={PARK} />);
+    await user.click(screen.getByRole("button", { name: /open menu/i }));
+    const dialog = screen.getByRole("dialog");
+    const backdrop = dialog.previousElementSibling as HTMLElement;
+    expect(backdrop).toHaveAttribute("aria-hidden", "true");
+    // A browser ignores clicks on an inert element, so it must not be one.
+    expect(backdrop.closest("[inert]")).toBeNull();
+    await user.click(backdrop);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("keeps Tab focus inside the dialog", async () => {
     const user = userEvent.setup();
     inRouter(<SiteHeader overHero={false} parkName={PARK} />);

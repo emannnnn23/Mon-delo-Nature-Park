@@ -252,6 +252,24 @@ describe.skipIf(!built)("build output", () => {
       );
     });
 
+    it("tells search engines not to index or follow the admin, with and without a sub-path", () => {
+      const { headers } = config();
+      for (const source of ["/admin", "/admin/(.*)"]) {
+        const entry = headers.find((h) => h.source === source);
+        expect(entry?.headers).toContainEqual({
+          key: "X-Robots-Tag",
+          value: "noindex, nofollow",
+        });
+      }
+    });
+
+    it("sends X-Robots-Tag for the admin only", () => {
+      for (const entry of config().headers) {
+        const sends = entry.headers.some((h) => h.key === "X-Robots-Tag");
+        expect(sends).toBe(entry.source.startsWith("/admin"));
+      }
+    });
+
     it("caches hashed assets for a year", () => {
       const assets = config().headers.find((h) => h.source === "/assets/(.*)");
       expect(assets?.headers).toContainEqual({

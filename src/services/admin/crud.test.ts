@@ -1,3 +1,5 @@
+import { diagnoseSession } from "~/services/auth";
+
 import { AdminError } from "./errors";
 import {
   deleteRow,
@@ -55,6 +57,8 @@ const fake = vi.hoisted(() => {
   }
   return { state, client: { from: (table: string) => builder(table) } };
 });
+
+vi.mock("~/services/auth", () => ({ diagnoseSession: vi.fn() }));
 
 vi.mock("~/lib/supabase", () => ({
   getSupabase: () => (fake.state.configured ? fake.client : null),
@@ -191,7 +195,8 @@ describe("updateRow", () => {
     expect(ops()).toContain("select");
   });
 
-  it("treats 0 affected rows as an expired session (RLS filtered it)", async () => {
+  it("treats 0 affected rows as an expired session when the session has ended", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("expired");
     fake.state.results = [ok([])];
     const err = await updateRow("faqs", "1", { answer: "x" }).catch(
       (e: unknown) => e,
@@ -202,6 +207,17 @@ describe("updateRow", () => {
       "Your session has expired — please sign in again.",
     );
   });
+
+  it("says the item is gone when 0 rows changed but the session is valid", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("valid");
+    fake.state.results = [ok([])];
+    const err = await updateRow("faqs", "1", { answer: "x" }).catch(
+      (e: unknown) => e,
+    );
+    expect((err as AdminError).code).toBe("NOT_FOUND");
+    expect((err as AdminError).friendly).toMatch(/no longer exists/);
+    expect((err as AdminError).friendly).not.toMatch(/session/i);
+  });
 });
 
 describe("deleteRow", () => {
@@ -211,11 +227,22 @@ describe("deleteRow", () => {
     expect(ops()).toEqual(["delete", "eq", "select"]);
   });
 
-  it("treats 0 affected rows as an expired session", async () => {
+  it("treats 0 affected rows as an expired session when the session has ended", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("expired");
     fake.state.results = [ok([])];
     await expect(deleteRow("faqs", "1")).rejects.toMatchObject({
       code: "NO_ROWS",
       friendly: "Your session has expired — please sign in again.",
+    });
+  });
+
+  it("says the item is gone when it was deleted elsewhere and the session is valid", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("valid");
+    fake.state.results = [ok([])];
+    await expect(deleteRow("faqs", "1")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      friendly:
+        "This item no longer exists — it may have been deleted in another tab. Reload to see the latest list.",
     });
   });
 

@@ -1,5 +1,6 @@
 import type { MediaRow } from "~/types/db-helpers";
 import { AdminError } from "~/services/admin/errors";
+import { diagnoseSession } from "~/services/auth";
 
 import {
   MediaInUseError,
@@ -84,6 +85,8 @@ const fake = vi.hoisted(() => {
   };
   return { state, client };
 });
+
+vi.mock("~/services/auth", () => ({ diagnoseSession: vi.fn() }));
 
 vi.mock("~/lib/supabase", () => ({
   getSupabase: () => (fake.state.configured ? fake.client : null),
@@ -421,6 +424,7 @@ describe("updateMedia", () => {
   });
 
   it("treats an update that touched no row as an expired session", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("expired");
     queue("media", ok([]));
     await expect(updateMedia("m1", { focalX: 1 })).rejects.toMatchObject({
       code: "NO_ROWS",
@@ -549,6 +553,7 @@ describe("deleteMedia", () => {
   });
 
   it("treats a delete that touched no row as an expired session", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("expired");
     queue("media", ok([]));
     await expect(deleteMedia(mediaRow())).rejects.toMatchObject({
       code: "NO_ROWS",

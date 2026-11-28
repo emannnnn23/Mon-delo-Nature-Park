@@ -109,6 +109,16 @@ describe("admin layout guard (clientMiddleware)", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it("signs out an ended session and sends it to login with the expired notice, not the no-access one", async () => {
+    vi.mocked(getAdminStatus).mockResolvedValue("expired");
+    const { thrown, next } = await runGuard("/admin/attractions?q=//evil.com");
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect((thrown as Response).headers.get("Location")).toBe(
+      "/admin/login?reason=expired&next=%2Fadmin%2Fattractions",
+    );
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it("throws a 503 without signing out when the check could not be completed", async () => {
     vi.mocked(getAdminStatus).mockResolvedValue("unavailable");
     const { thrown, next } = await runGuard("/admin/attractions");
@@ -193,7 +203,7 @@ describe("other admin modules", () => {
   });
 
   it("login keeps a non-admin or an unreachable server on the form", async () => {
-    for (const status of ["not-admin", "unavailable"] as const) {
+    for (const status of ["not-admin", "expired", "unavailable"] as const) {
       vi.mocked(getAdminStatus).mockResolvedValue(status);
       expect(await loginLoader({ request: request("/admin/login") })).toEqual({
         configured: true,

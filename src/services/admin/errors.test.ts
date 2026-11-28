@@ -1,4 +1,8 @@
-import { AdminError, toFriendlyError } from "./errors";
+import { diagnoseSession } from "~/services/auth";
+
+import { AdminError, explainNoRows, toFriendlyError } from "./errors";
+
+vi.mock("~/services/auth", () => ({ diagnoseSession: vi.fn() }));
 
 const SESSION = "Your session has expired — please sign in again.";
 const CONNECTION =
@@ -33,12 +37,16 @@ describe("toFriendlyError", () => {
     );
   });
 
-  it.each(["42501", "PGRST301", "PGRST303", "NO_ROWS"])(
+  it.each(["42501", "PGRST301", "PGRST303"])(
     "maps %s to the session message",
     (code) => {
       expect(toFriendlyError({ code }).friendly).toBe(SESSION);
     },
   );
+
+  it("does not call a bare NO_ROWS code an expired session", () => {
+    expect(toFriendlyError({ code: "NO_ROWS" }).friendly).toBe(GENERIC);
+  });
 
   it("maps a fetch TypeError to the connection message", () => {
     expect(toFriendlyError(new TypeError("Failed to fetch")).friendly).toBe(
@@ -82,5 +90,45 @@ describe("toFriendlyError", () => {
   it("returns an AdminError unchanged", () => {
     const original = new AdminError("23505", "Already there.");
     expect(toFriendlyError(original)).toBe(original);
+  });
+});
+
+describe("explainNoRows", () => {
+  afterEach(() => {
+    vi.mocked(diagnoseSession).mockReset();
+  });
+
+  it("says the item is gone when the session is still valid", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("valid");
+    const e = await explainNoRows();
+    expect(e).toBeInstanceOf(AdminError);
+    expect(e.code).toBe("NOT_FOUND");
+    expect(e.friendly).toBe(
+      "This item no longer exists — it may have been deleted in another tab. Reload to see the latest list.",
+    );
+    expect(e.friendly).not.toMatch(/session/i);
+  });
+
+  it("says the session expired when it ended", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("expired");
+    const e = await explainNoRows();
+    expect(e.code).toBe("NO_ROWS");
+    expect(e.friendly).toBe(SESSION);
+  });
+
+  it("says the account has no access when it is not an admin", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("no-access");
+    const e = await explainNoRows();
+    expect(e.code).toBe("NO_ACCESS");
+    expect(e.friendly).toBe(
+      "This account doesn't have access to make changes.",
+    );
+  });
+
+  it("falls back to a generic message when the check could not be made", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("unknown");
+    const e = await explainNoRows();
+    expect(e.code).toBe("NO_ROWS");
+    expect(e.friendly).toBe(GENERIC);
   });
 });

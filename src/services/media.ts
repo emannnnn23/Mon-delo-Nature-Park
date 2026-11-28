@@ -6,7 +6,7 @@ import { shortId, slugify } from "~/utils/slug";
 
 import {
   AdminError,
-  noRowsError,
+  explainNoRows,
   notConfiguredError,
   toFriendlyError,
 } from "./admin/errors";
@@ -221,7 +221,7 @@ export async function uploadImage(
         .select()
         .single(),
     );
-    if (!row) throw noRowsError();
+    if (!row) throw await explainNoRows();
     return row;
   } catch (e) {
     await removeObjects(uploaded);
@@ -269,7 +269,7 @@ export async function updateMedia(
     client().from("media").update(values).eq("id", id).select(),
   );
   // Row level security hides the row from a session that is no longer admin.
-  if (!rows || rows.length === 0) throw noRowsError();
+  if (!rows || rows.length === 0) throw await explainNoRows();
   return rows[0];
 }
 
@@ -355,7 +355,7 @@ export async function deleteMedia(
     }
     throw toFriendlyError(result.error, { entity: ENTITY });
   }
-  if (!result.data || result.data.length === 0) throw noRowsError();
+  if (!result.data || result.data.length === 0) throw await explainNoRows();
 
   // What the database says it deleted is authoritative; the copy held by the
   // page may be stale.

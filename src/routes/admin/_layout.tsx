@@ -30,7 +30,9 @@ export function meta() {
  * row level security in the database is what actually protects the data.
  *
  * - not signed in: redirect to login, remembering the path
- * - signed in but `is_admin` says no: sign out, redirect with a reason
+ * - signed in but `is_admin` says no: sign out and redirect with the reason,
+ *   "expired" when the session ended or was revoked, "not-admin" when the
+ *   account is not an admin
  * - the check could not be completed (offline, server error): throw a 503 that
  *   the layout's ErrorBoundary shows as a retry screen. No admin content, and
  *   no sign-out, because the session may be fine.
@@ -43,6 +45,15 @@ const adminGuard: Route.ClientMiddlewareFunction = async (
 
   if (status === "unavailable") {
     throw data(null, { status: 503 });
+  }
+
+  if (status === "expired") {
+    // The server ended or revoked the session: say so, not "no access".
+    await signOut();
+    const { pathname } = new URL(request.url);
+    throw redirect(
+      `/admin/login?reason=expired&next=${encodeURIComponent(pathname)}`,
+    );
   }
 
   if (status === "not-admin") {

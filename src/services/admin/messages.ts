@@ -1,7 +1,7 @@
 import { getSupabase } from "~/lib/supabase";
 import type { MessageRow } from "~/types/db-helpers";
 
-import { noRowsError, notConfiguredError, toFriendlyError } from "./errors";
+import { explainNoRows, notConfiguredError, toFriendlyError } from "./errors";
 
 export type MessageStatus = "new" | "read" | "archived";
 
@@ -56,7 +56,7 @@ export async function setMessageStatus(
   }
   if (result.error) throw toFriendlyError(result.error, { entity: ENTITY });
   const row = result.data?.[0];
-  if (!row) throw noRowsError();
+  if (!row) throw await explainNoRows();
   return row;
 }
 
@@ -73,5 +73,5 @@ export async function deleteMessage(id: string): Promise<void> {
     throw toFriendlyError(e, { entity: ENTITY });
   }
   if (result.error) throw toFriendlyError(result.error, { entity: ENTITY });
-  if (!result.data || result.data.length === 0) throw noRowsError();
+  if (!result.data || result.data.length === 0) throw await explainNoRows();
 }

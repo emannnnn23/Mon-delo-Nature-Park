@@ -4,7 +4,7 @@ import type { SettingsRow, SettingsUpdate } from "~/types/db-helpers";
 import { emptyToNull } from "./crud";
 import {
   AdminError,
-  noRowsError,
+  explainNoRows,
   notConfiguredError,
   toFriendlyError,
 } from "./errors";
@@ -59,6 +59,6 @@ export async function updateSettings(
   }
   if (result.error) throw toFriendlyError(result.error, { entity: ENTITY });
   const row = result.data?.[0];
-  if (!row) throw noRowsError();
+  if (!row) throw await explainNoRows();
   return row;
 }

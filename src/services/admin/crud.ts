@@ -2,7 +2,7 @@ import { getSupabase } from "~/lib/supabase";
 import type { Insert, Row, Update } from "~/types/db-helpers";
 
 import {
-  noRowsError,
+  explainNoRows,
   notConfiguredError,
   toFriendlyError,
   type AdminError,
@@ -154,7 +154,7 @@ export async function insertRow<T extends ContentTable>(
 /**
  * Row level security hides rows from an expired or signed-out session instead
  * of raising an error, so an update that matches nothing means the session is
- * gone: it throws the same friendly "session expired" AdminError.
+ * gone, or the row was deleted elsewhere: `explainNoRows` checks which and throws a matching friendly AdminError.
  */
 export async function updateRow<T extends ContentTable>(
   table: T,
@@ -169,17 +169,17 @@ export async function updateRow<T extends ContentTable>(
       .select(),
   );
   const rows = (data ?? []) as Row<T>[];
-  if (rows.length === 0) throw noRowsError();
+  if (rows.length === 0) throw await explainNoRows();
   return rows[0];
 }
 
-/** Like `updateRow`, deleting zero rows is treated as an expired session. */
+/** Like `updateRow`, deleting zero rows is explained by `explainNoRows`. */
 export async function deleteRow<T extends ContentTable>(
   table: T,
   id: string,
 ): Promise<void> {
   const data = await run(table, from(table).delete().eq("id", id).select());
-  if (!Array.isArray(data) || data.length === 0) throw noRowsError();
+  if (!Array.isArray(data) || data.length === 0) throw await explainNoRows();
 }
 
 type OrderRef = { id: string; sort_order: number; created_at?: string };

@@ -439,16 +439,16 @@ describe("AnnouncementsPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("notes the time zone on the date fields", async () => {
+  it("says the date fields use Philippine time", async () => {
     renderPage(<AnnouncementsPage announcements={[]} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Add announcement" }),
     );
     expect(field("Starts")).toHaveAccessibleDescription(
-      "Times use this device's time zone.",
+      "Times are Philippine time (UTC+8).",
     );
     expect(field(/^Ends/)).toHaveAccessibleDescription(
-      /Times use this device's time zone\./,
+      /Times are Philippine time \(UTC\+8\)\./,
     );
   });
 

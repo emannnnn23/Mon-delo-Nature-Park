@@ -14,7 +14,7 @@ import { toDateTimeLocal } from "~/utils/dates";
 
 type AnnouncementRow = Row<"announcements">;
 
-const TIME_ZONE_HINT = "Times use this device's time zone.";
+const TIME_ZONE_HINT = "Times are Philippine time (UTC+8).";
 
 /** What the form edits. JSON-serialisable, so a draft can be kept. */
 export type AnnouncementFormValues = {
@@ -22,7 +22,7 @@ export type AnnouncementFormValues = {
   body: string;
   linkLabel: string;
   linkHref: string;
-  /** A `datetime-local` value: the date and time on this device's clock. */
+  /** A `datetime-local` value: the date and time in the Philippines (UTC+8). */
   startsAt: string;
   endsAt: string;
 };

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { CTA_HREF_PATTERN } from "~/lib/validation/pageSection";
+import { fromDateTimeLocal } from "~/utils/dates";
 
 /**
  * Announcements. The rules mirror public.announcements: a title of 2-120
@@ -9,17 +10,13 @@ import { CTA_HREF_PATTERN } from "~/lib/validation/pageSection";
  * optional end after the start. Lengths count code points of the trimmed text.
  *
  * The start and end are date-times from the form (a `datetime-local` value is
- * the device's own time) or any other string `Date` reads. A valid one is
+ * Philippine time, UTC+8) or any other string `Date` reads. A valid one is
  * returned as an ISO timestamp, so the database gets an unambiguous instant;
  * an empty end stays empty (written as null).
  */
 
 export const LINK_PAIR_MESSAGE =
   "Add both a link label and a link, or leave both empty.";
-
-function instant(value: string): number {
-  return value === "" ? Number.NaN : new Date(value).getTime();
-}
 
 export const announcementSchema = z
   .object({
@@ -53,13 +50,13 @@ export const announcementSchema = z
       add("linkHref", LINK_PAIR_MESSAGE);
     }
 
-    const start = instant(value.startsAt);
+    const start = fromDateTimeLocal(value.startsAt);
     if (value.startsAt === "") add("startsAt", "Choose when it starts.");
     else if (Number.isNaN(start))
       add("startsAt", "Choose a valid start date and time.");
 
     if (value.endsAt !== "") {
-      const end = instant(value.endsAt);
+      const end = fromDateTimeLocal(value.endsAt);
       if (Number.isNaN(end)) add("endsAt", "Choose a valid end date and time.");
       else if (!Number.isNaN(start) && end <= start)
         add("endsAt", "The end date must be after the start date.");
@@ -67,8 +64,11 @@ export const announcementSchema = z
   })
   .transform((value) => ({
     ...value,
-    startsAt: new Date(value.startsAt).toISOString(),
-    endsAt: value.endsAt === "" ? "" : new Date(value.endsAt).toISOString(),
+    startsAt: new Date(fromDateTimeLocal(value.startsAt)).toISOString(),
+    endsAt:
+      value.endsAt === ""
+        ? ""
+        : new Date(fromDateTimeLocal(value.endsAt)).toISOString(),
   }));
 
 export type AnnouncementInput = z.output<typeof announcementSchema>;

@@ -3,11 +3,7 @@
   "trailingSlash": false,
   "rewrites": [
     { "source": "/admin/:path*", "destination": "/__spa-fallback.html" },
-    { "source": "/discover/:slug", "destination": "/__spa-fallback.html" },
-    {
-      "source": "/((?!assets/|.*\\.).*)",
-      "destination": "/__spa-fallback.html"
-    }
+    { "source": "/discover/:slug", "destination": "/__spa-fallback.html" }
   ],
   "headers": [
     {

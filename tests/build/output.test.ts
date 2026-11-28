@@ -193,12 +193,50 @@ describe.skipIf(!built)("build output", () => {
     });
   });
 
+  describe("404.html", () => {
+    const html = () => read("404.html");
+
+    it("is the not-found page", () => {
+      expect(html()).toContain("Page not found");
+      expect(html()).toMatch(/<h1[^>]*>Page not found<\/h1>/);
+    });
+
+    it("has no scripts and no module preloads, so nothing needs hydrating", () => {
+      expect(html()).not.toContain("<script");
+      expect(html()).not.toContain("modulepreload");
+    });
+
+    it("keeps the stylesheet", () => {
+      expect(html()).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css"/);
+    });
+
+    it("has exactly one noindex tag", () => {
+      expect(html().match(/<meta name="robots" content="noindex"\/>/g)).toHaveLength(
+        1,
+      );
+    });
+
+    it("has one policy and no script hashes", () => {
+      const metas =
+        html().match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/g) ?? [];
+      expect(metas).toHaveLength(1);
+      expect(metas[0]).not.toContain("sha256-");
+      expect(metas[0]).toContain("script-src 'self';");
+    });
+
+    it("offers no menu button and only plain links", () => {
+      expect(html()).not.toContain("<button");
+      expect(html()).toMatch(/<a [^>]*href="\/visit"/);
+    });
+  });
+
   describe("Content-Security-Policy", () => {
     it("covers the home page, the SPA fallback and the 404 page", () => {
       const files = htmlFiles();
       expect(files).toContain("index.html");
       expect(files).toContain("__spa-fallback.html");
       expect(files).toContain(join("404", "index.html"));
+      expect(files).toContain("404.html");
     });
 
     it("puts one policy right after the charset in <head> of every page, before any script, with every inline script hashed", () => {
@@ -213,11 +251,17 @@ describe.skipIf(!built)("build output", () => {
         if (!head) {
           throw new Error(`${file}: policy not right after the charset meta`);
         }
-        expect(html.indexOf("<script"), file).toBeGreaterThan(
-          html.indexOf("Content-Security-Policy"),
-        );
+        // 404.html has no script at all; every other page has some.
+        if (file === "404.html") expect(html).not.toContain("<script");
+        else {
+          expect(html.indexOf("<script"), file).toBeGreaterThan(
+            html.indexOf("Content-Security-Policy"),
+          );
+        }
         const csp = head[1];
-        expect(csp, file).toContain("script-src 'self' ");
+        expect(csp, file).toContain(
+          file === "404.html" ? "script-src 'self';" : "script-src 'self' ",
+        );
         for (const m of html.matchAll(/<script\b([^>]*)>([^]*?)<\/script>/g)) {
           if (/\bsrc\s*=/.test(m[1])) continue;
           const hash = `'sha256-${createHash("sha256").update(m[2]).digest("base64")}'`;
@@ -289,17 +333,12 @@ describe.skipIf(!built)("build output", () => {
       expect(existsSync(join(BUILD_DIR, "__spa-fallback.html"))).toBe(true);
     });
 
-    it("sends other unknown pages to the SPA fallback, which shows the not-found page, but never assets or files", () => {
-      const catchAll = config().rewrites.at(-1);
-      if (!catchAll) throw new Error("vercel.json has no rewrites");
-      const matches = (path: string) =>
-        new RegExp(`^${catchAll.source}$`).test(path);
-      expect(matches("/no/such/page")).toBe(true);
-      expect(matches("/typo")).toBe(true);
-      expect(matches("/assets/missing.js")).toBe(false);
-      expect(matches("/sitemap.xml")).toBe(false);
-      expect(matches("/favicon.ico")).toBe(false);
-      expect(matches("/discover/x.data")).toBe(false);
+    it("has no catch-all rewrite, so other unknown pages get 404.html with a real 404", () => {
+      const { rewrites } = config();
+      expect(rewrites.map((r) => r.source)).toEqual([
+        "/admin/:path*",
+        "/discover/:slug",
+      ]);
     });
 
     it("pre-renders the not-found page with one noindex tag", () => {

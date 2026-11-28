@@ -4,9 +4,27 @@ import { join } from "node:path";
 // vercel.json is read as a file, so unlike tests/build this needs no build and
 // runs in the plain unit-test job.
 type Header = { key: string; value: string };
-const { headers } = JSON.parse(
+const { headers, rewrites } = JSON.parse(
   readFileSync(join(process.cwd(), "vercel.json"), "utf8"),
-) as { headers: { source: string; headers: Header[] }[] };
+) as {
+  headers: { source: string; headers: Header[] }[];
+  rewrites: { source: string; destination: string }[];
+};
+
+describe("vercel.json rewrites", () => {
+  it("sends only the admin and attraction pages to the SPA fallback", () => {
+    expect(rewrites).toEqual([
+      { source: "/admin/:path*", destination: "/__spa-fallback.html" },
+      { source: "/discover/:slug", destination: "/__spa-fallback.html" },
+    ]);
+  });
+
+  it("has no catch-all, so any other unknown path gets the real 404 page", () => {
+    for (const { source } of rewrites) {
+      expect(source).not.toMatch(/\(\?!|\.\*/);
+    }
+  });
+});
 
 describe("vercel.json admin headers", () => {
   it.each(["/admin", "/admin/(.*)"])(

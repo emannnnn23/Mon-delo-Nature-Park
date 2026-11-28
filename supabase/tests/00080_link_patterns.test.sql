@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(20);
 
 -- Internal links: "/" alone or "/" followed by a character that is not "/",
 -- "\" or a control character; otherwise https://. Browsers turn "/\host" and
@@ -69,6 +69,39 @@ select throws_ok(
      where title = 'Notice visit'$q$,
   '23514', null,
   'announcements rejects updating a link_href to "/\evil.example"'
+);
+
+-- Updates to a bad value are rejected just like inserts ----------------------
+select throws_ok(
+  $q$update public.page_sections set cta_href = E'/\tevil'
+     where page = 'home' and key = 'lp-visit'$q$,
+  '23514', null,
+  'page_sections rejects updating a cta_href to one with a control character after the slash'
+);
+select throws_ok(
+  $q$update public.page_sections set cta_href = '//evil'
+     where page = 'home' and key = 'lp-visit'$q$,
+  '23514', null,
+  'page_sections rejects updating a cta_href to a protocol-relative link'
+);
+select throws_ok(
+  $q$update public.announcements set link_href = E'/\tevil'
+     where title = 'Notice visit'$q$,
+  '23514', null,
+  'announcements rejects updating a link_href to one with a control character after the slash'
+);
+select throws_ok(
+  $q$update public.announcements set link_href = '//evil'
+     where title = 'Notice visit'$q$,
+  '23514', null,
+  'announcements rejects updating a link_href to a protocol-relative link'
+);
+select is(
+  (select count(*) from public.page_sections where key = 'lp-visit' and cta_href = '/visit')
+    + (select count(*) from public.announcements
+        where title = 'Notice visit' and link_href = '/visit'),
+  2::bigint,
+  'the rejected updates left both links unchanged'
 );
 
 -- The both-or-neither rules still hold.

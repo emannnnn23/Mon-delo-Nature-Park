@@ -23,6 +23,10 @@ const metaContent = (html: string) => {
 };
 
 describe("supabaseWsUrl", () => {
+  it("throws on a URL that cannot be a Supabase API address", () => {
+    expect(() => supabaseWsUrl("nonsense")).toThrow(/VITE_SUPABASE_URL/);
+  });
+
   it("turns https into wss and http into ws", () => {
     expect(supabaseWsUrl("https://x.supabase.co")).toBe("wss://x.supabase.co");
     expect(supabaseWsUrl("http://127.0.0.1:55321")).toBe(
@@ -136,12 +140,29 @@ describe("injectCsp", () => {
     expect(metaContent(twice)).not.toContain("old.supabase.co");
   });
 
-  it("keeps the content attribute safe from quotes and ampersands", () => {
-    // Not a parsable URL, so it is used as given and must still be escaped.
-    const out = injectCsp(page, 'a"b&c<d>');
-    const content = metaContent(out);
-    expect(content).toContain("a&quot;b&amp;c&lt;d&gt;");
-    expect(content).not.toMatch(/&(?!amp;|quot;|lt;|gt;)/);
+  it.each([
+    'a"b&c<d>',
+    "not a url",
+    "",
+    "   ",
+    "x.supabase.co",
+    "ftp://x.supabase.co",
+    "javascript:alert(1)",
+    "ws://x.supabase.co",
+  ])("throws on a Supabase URL that is not http or https: %j", (bad) => {
+    expect(() => injectCsp(page, bad)).toThrow(/VITE_SUPABASE_URL/);
+  });
+
+  it("tells the developer what to set", () => {
+    expect(() => injectCsp(page, "nonsense")).toThrow(
+      /VITE_SUPABASE_URL.*http.*https:\/\/<project>\.supabase\.co/s,
+    );
+  });
+
+  it("accepts an https URL with a path or trailing slash and uses its origin", () => {
+    const csp = metaContent(injectCsp(page, "https://x.supabase.co/rest/v1/"));
+    expect(csp).toContain("connect-src 'self' https://x.supabase.co wss://");
+    expect(csp).not.toContain("/rest/v1");
   });
 
   it("does not mistake <header> for <head>", () => {
@@ -161,6 +182,15 @@ describe("injectCsp", () => {
 });
 
 describe("injectCspInDir", () => {
+  it("throws before touching any file when the Supabase URL is bad", () => {
+    const root = mkdtempSync(join(tmpdir(), "csp-"));
+    writeFileSync(join(root, "index.html"), "<html><head></head></html>");
+    expect(() => injectCspInDir(root, "nonsense")).toThrow(/VITE_SUPABASE_URL/);
+    expect(readFileSync(join(root, "index.html"), "utf8")).toBe(
+      "<html><head></head></html>",
+    );
+  });
+
   it("rewrites every .html file, nested ones and the SPA fallback included", () => {
     const root = mkdtempSync(join(tmpdir(), "csp-"));
     mkdirSync(join(root, "404"));

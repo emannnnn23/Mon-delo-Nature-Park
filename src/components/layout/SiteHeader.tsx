@@ -2,6 +2,7 @@ import { ArrowRight, Menu } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, NavLink } from "react-router";
 import { useScrolled } from "../../hooks/useScrolled";
+import { displayParkName } from "../../lib/siteName";
 import { Button } from "../common/Button";
 import { Logo } from "../common/Logo";
 import { MobileMenu } from "./MobileMenu";
@@ -21,7 +22,11 @@ type SiteHeaderProps = {
  * everywhere else it is solid forest. The bar is 5rem tall: the hero page pulls
  * its content up by the same amount so the hero sits behind it.
  */
-export function SiteHeader({ overHero, parkName }: SiteHeaderProps) {
+export function SiteHeader({
+  overHero,
+  parkName: parkNameSetting,
+}: SiteHeaderProps) {
+  const parkName = displayParkName(parkNameSetting);
   const scrolled = useScrolled(24);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);

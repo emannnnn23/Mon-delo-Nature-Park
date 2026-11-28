@@ -16,8 +16,9 @@ export function IntroSection({
   className = "",
 }: IntroSectionProps) {
   // The owner clears the button's label or link to hide it: no fallback.
-  const ctaHref = section?.ctaHref || null;
-  const ctaLabel = section?.ctaLabel || null;
+  // Whitespace-only counts as cleared, and the rest is trimmed before use.
+  const ctaHref = section?.ctaHref?.trim() || null;
+  const ctaLabel = section?.ctaLabel?.trim() || null;
   return (
     <section id="welcome" className={`scroll-mt-24 ${className}`.trim()}>
       <SectionHeading

@@ -28,6 +28,13 @@ describe("SiteHeader", () => {
     expect(screen.queryByText("NATURE PARK")).toBeNull();
   });
 
+  it("falls back to the built-in park name when the name is blank", () => {
+    inRouter(<SiteHeader overHero={false} parkName="   " />);
+    expect(
+      screen.getByRole("link", { name: "Mondelos Nature Park, home" }),
+    ).toHaveAttribute("href", "/");
+  });
+
   it("renders the five nav links and a Plan Your Visit CTA to /visit", () => {
     inRouter(<SiteHeader overHero={false} parkName={PARK} />);
     const nav = screen.getByRole("navigation", { name: "Main" });
@@ -164,6 +171,62 @@ describe("SiteFooter", () => {
     expect(
       screen.getByRole("img", { name: "Mondelos Eco Park" }),
     ).toBeInTheDocument();
+  });
+
+  it("falls back to the built-in park name in the logo and copyright when the name is blank", () => {
+    inRouter(
+      <SiteFooter settings={{ ...settings, parkName: "  " }} year={2031} />,
+    );
+    expect(
+      screen.getByText("© 2031 Mondelos Nature Park. All rights reserved."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Mondelos Nature Park" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no tagline and no social link for whitespace-only values", () => {
+    const { container } = inRouter(
+      <SiteFooter
+        settings={{
+          ...settings,
+          tagline: "   ",
+          socials: {
+            facebook: "  ",
+            instagram: "\n",
+            tiktok: null,
+            youtube: null,
+          },
+        }}
+        year={2031}
+      />,
+    );
+    expect(container.querySelector("p.italic")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Facebook" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Instagram" })).toBeNull();
+  });
+
+  it("trims the tagline and the social links it uses", () => {
+    inRouter(
+      <SiteFooter
+        settings={{
+          ...settings,
+          tagline: "  Rest easy. ",
+          socials: {
+            facebook: " https://facebook.com/x ",
+            instagram: null,
+            tiktok: null,
+            youtube: null,
+          },
+        }}
+        year={2031}
+      />,
+    );
+    expect(screen.getByText("Rest easy.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Facebook" })).toHaveAttribute(
+      "href",
+      "https://facebook.com/x",
+    );
   });
 
   it("has no tel: link when phone is null", () => {

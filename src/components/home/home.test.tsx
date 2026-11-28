@@ -279,6 +279,9 @@ describe("Intro and experiences", () => {
       { ctaLabel: "Learn More", ctaHref: null },
       { ctaLabel: "", ctaHref: "/about" },
       { ctaLabel: "Learn More", ctaHref: "" },
+      { ctaLabel: "   ", ctaHref: "/about" },
+      { ctaLabel: "Learn More", ctaHref: "  " },
+      { ctaLabel: "\n", ctaHref: "\t" },
     ];
     for (const cleared of cases) {
       const { container, unmount } = render(

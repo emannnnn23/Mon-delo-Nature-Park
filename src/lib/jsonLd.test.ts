@@ -73,6 +73,34 @@ describe("touristAttractionJsonLd", () => {
     ]);
   });
 
+  it("trims each sameAs URL and drops whitespace-only ones", () => {
+    const ld = touristAttractionJsonLd(
+      withSettings({
+        socials: {
+          facebook: "  https://facebook.com/mondelos \n",
+          instagram: "   ",
+          tiktok: "",
+          youtube: null,
+        },
+      }),
+      "https://x.ph",
+    ) as { sameAs: string[] };
+    expect(ld.sameAs).toEqual(["https://facebook.com/mondelos"]);
+    expect(
+      touristAttractionJsonLd(
+        withSettings({
+          socials: {
+            facebook: " ",
+            instagram: null,
+            tiktok: null,
+            youtube: null,
+          },
+        }),
+        "https://x.ph",
+      ),
+    ).not.toHaveProperty("sameAs");
+  });
+
   it("omits empty optional values", () => {
     const ld = touristAttractionJsonLd(
       withSettings({ shortDescription: "  ", addressLine: " " }),

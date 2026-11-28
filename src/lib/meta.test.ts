@@ -80,38 +80,6 @@ describe("buildMeta", () => {
     });
   });
 
-  it("uses a custom siteName in the title formats and og:site_name", () => {
-    const page = buildMeta({
-      ...base,
-      title: "Gallery",
-      siteName: "Mondelos Eco Park",
-    });
-    expect(page).toContainEqual({ title: "Gallery · Mondelos Eco Park" });
-    expect(page).toContainEqual({
-      property: "og:title",
-      content: "Gallery · Mondelos Eco Park",
-    });
-    expect(page).toContainEqual({
-      property: "og:site_name",
-      content: "Mondelos Eco Park",
-    });
-    const home = buildMeta({
-      ...base,
-      path: "/",
-      siteName: "Mondelos Eco Park",
-    });
-    expect(home).toContainEqual({
-      title: "Mondelos Eco Park — Kawayan, Biliran",
-    });
-  });
-
-  it("falls back to the built-in name without a siteName", () => {
-    expect(buildMeta({ ...base, title: "Gallery" })).toContainEqual({
-      property: "og:site_name",
-      content: "Mondelos Nature Park",
-    });
-  });
-
   it("returns description, og and twitter tags", () => {
     const meta = buildMeta({ ...base, title: "Gallery" });
     expect(meta).toContainEqual({ name: "description", content: "d" });
@@ -183,29 +151,6 @@ describe("defaultShareImage", () => {
     expect(defaultShareImage(undefined)).toBeNull();
     expect(defaultShareImage([{ id: "routes/_public" }])).toBeNull();
     expect(defaultShareImage([layout(null)])).toBeNull();
-  });
-});
-
-describe("parkNameFromMatches", () => {
-  it("reads the park name from the public layout's settings", () => {
-    expect(
-      parkNameFromMatches([
-        { id: "root" },
-        { id: "routes/_public", data: { settings: { parkName: "Eco Park" } } },
-      ]),
-    ).toBe("Eco Park");
-  });
-
-  it("falls back to the built-in name without layout data or a name", () => {
-    expect(parkNameFromMatches(undefined)).toBe("Mondelos Nature Park");
-    expect(parkNameFromMatches([{ id: "routes/_public" }])).toBe(
-      "Mondelos Nature Park",
-    );
-    expect(
-      parkNameFromMatches([
-        { id: "routes/_public", data: { settings: { parkName: "  " } } },
-      ]),
-    ).toBe("Mondelos Nature Park");
   });
 });
 

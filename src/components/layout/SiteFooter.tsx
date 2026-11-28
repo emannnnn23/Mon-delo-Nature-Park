@@ -1,6 +1,7 @@
 import { ArrowRight, Mail, MapPin, Phone } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import { Link } from "react-router";
+import { displayParkName } from "../../lib/siteName";
 import type { SiteSettings } from "../../types/content";
 import { Button } from "../common/Button";
 import { Logo } from "../common/Logo";
@@ -34,9 +35,15 @@ const linkClass =
 
 /** Green band closing every public page. Contact and social rows appear only when set. */
 export function SiteFooter({ settings, year }: SiteFooterProps) {
-  const { parkName, addressLine, phone, email, mapsListingUrl, socials } =
-    settings;
-  const socialLinks = SOCIALS.filter(({ key }) => socials[key]);
+  const { addressLine, phone, email, mapsListingUrl } = settings;
+  const parkName = displayParkName(settings.parkName);
+  // The database keeps whatever was saved, so blank-looking values are
+  // treated as unset and the rest is trimmed before use.
+  const tagline = settings.tagline?.trim();
+  const socialLinks = SOCIALS.flatMap(({ key, ...rest }) => {
+    const url = settings.socials[key]?.trim();
+    return url ? [{ key, url, ...rest }] : [];
+  });
 
   return (
     <footer data-surface="dark" className="bg-forest-900 text-ivory-50">
@@ -44,9 +51,9 @@ export function SiteFooter({ settings, year }: SiteFooterProps) {
         <div className="grid gap-10 lg:grid-cols-[1.3fr_0.8fr_1.3fr] lg:gap-0">
           <div className="flex flex-col items-start gap-4 lg:items-center lg:px-8 lg:text-center">
             <Logo tone="light" name={parkName} />
-            {settings.tagline ? (
+            {tagline ? (
               <p className="font-serif text-lg text-ivory-50/90 italic">
-                {settings.tagline}
+                {tagline}
               </p>
             ) : null}
           </div>
@@ -110,10 +117,10 @@ export function SiteFooter({ settings, year }: SiteFooterProps) {
             ) : null}
             {socialLinks.length > 0 ? (
               <ul role="list" className="mt-2 flex gap-2">
-                {socialLinks.map(({ key, label, Icon }) => (
+                {socialLinks.map(({ key, url, label, Icon }) => (
                   <li key={key}>
                     <a
-                      href={socials[key] as string}
+                      href={url}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={label}

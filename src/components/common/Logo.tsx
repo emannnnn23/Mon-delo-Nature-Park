@@ -1,11 +1,11 @@
-import { SITE_NAME } from "~/lib/siteName";
+import { displayParkName } from "~/lib/siteName";
 import type { Tone } from "./Eyebrow";
 
 type LogoProps = {
   /** "light" = ivory text for dark backgrounds, "dark" = forest text for light ones. */
   tone?: Tone;
   className?: string;
-  /** The park's name from Settings; the built-in name when none is loaded. */
+  /** The park's name from Settings; the built-in name when none is loaded or it is blank. */
   name?: string;
 };
 
@@ -20,12 +20,9 @@ function wordmarkLines(name: string): [string, string] {
 }
 
 /** Park mark (sun over a gold ridge and green hills) with the park's name as wordmark. */
-export function Logo({
-  tone = "dark",
-  className = "",
-  name = SITE_NAME,
-}: LogoProps) {
-  const [top, bottom] = wordmarkLines(name);
+export function Logo({ tone = "dark", className = "", name }: LogoProps) {
+  const parkName = displayParkName(name);
+  const [top, bottom] = wordmarkLines(parkName);
   const isLight = tone === "light";
   const hillBack = isLight ? "fill-hill-mid" : "fill-forest-800";
   const hillFront = isLight ? "fill-hill-light" : "fill-forest-900";
@@ -33,7 +30,7 @@ export function Logo({
   return (
     <span
       role="img"
-      aria-label={name}
+      aria-label={parkName}
       className={`inline-flex items-center gap-3 ${className}`.trim()}
     >
       <svg

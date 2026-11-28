@@ -206,6 +206,26 @@ describe("Logo", () => {
     expect(container.querySelectorAll("[aria-hidden] > span")).toHaveLength(1);
   });
 
+  it.each(["", "   ", "\n\t"])(
+    "falls back to the built-in name for a blank name %j",
+    (blank) => {
+      const { container } = render(<Logo name={blank} />);
+      expect(
+        screen.getByRole("img", { name: "Mondelos Nature Park" }),
+      ).toBeInTheDocument();
+      const lines = container.querySelectorAll("[aria-hidden] > span");
+      expect(lines[0]).toHaveTextContent("MONDELOS");
+      expect(lines[1]).toHaveTextContent("NATURE PARK");
+    },
+  );
+
+  it("trims the name it shows", () => {
+    render(<Logo name="  Mondelos Eco Park " />);
+    expect(
+      screen.getByRole("img", { name: "Mondelos Eco Park" }),
+    ).toBeInTheDocument();
+  });
+
   it("has an accessible name", () => {
     render(<Logo tone="dark" />);
     expect(

@@ -97,6 +97,37 @@ describe("useUnsavedChanges", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("stays suspended until every nested or overlapping suspend has finished", async () => {
+    renderEditor(true);
+    let release: () => void = () => {};
+    const outer = withUnsavedGuardSuspended(
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    // A second, shorter suspend starts and ends while the first is running.
+    await withUnsavedGuardSuspended(async () => {});
+    await userEvent.click(screen.getByRole("link", { name: "Go elsewhere" }));
+    expect(
+      await screen.findByRole("heading", { name: "Other page" }),
+    ).toBeInTheDocument();
+    release();
+    await outer;
+  });
+
+  it("balances the count when the suspended work throws, so the guard comes back", async () => {
+    renderEditor(true);
+    await expect(
+      withUnsavedGuardSuspended(async () => {
+        await withUnsavedGuardSuspended(async () => {
+          throw new Error("boom");
+        });
+      }),
+    ).rejects.toThrow("boom");
+    await userEvent.click(screen.getByRole("link", { name: "Go elsewhere" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Leave without saving?" }),
+    ).toBeInTheDocument();
+  });
+
   it("navigates when the leave is confirmed", async () => {
     renderEditor(true);
     await userEvent.click(screen.getByRole("link", { name: "Go elsewhere" }));

@@ -61,6 +61,9 @@ export function Logo({ tone = "dark", className = "", name }: LogoProps) {
         >
           {top.toUpperCase()}
         </span>
+        {/* A real space between the two lines, so the text a sighted person
+            reads here is the whole name, which the link's label starts with. */}
+        {bottom ? " " : null}
         {bottom ? (
           <span
             className={`mt-1.5 font-sans text-[0.6875rem] font-medium tracking-[0.34em] ${

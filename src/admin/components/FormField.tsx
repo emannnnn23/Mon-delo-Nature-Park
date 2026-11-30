@@ -31,7 +31,7 @@ type FormFieldProps = {
 
 /** Shared look for text inputs, selects and textareas inside admin forms. */
 export const CONTROL_CLASS =
-  "block min-h-11 w-full rounded-lg border border-earth-600/50 bg-white px-3.5 py-2 text-base text-ink-900 placeholder:text-ink-500 aria-[invalid=true]:border-red-700";
+  "block min-h-11 w-full rounded-lg border border-earth-600/50 bg-white px-3.5 py-2 text-base text-ink-900 placeholder:text-ink-500 aria-[invalid=true]:border-error";
 
 /**
  * Label, control, hint and error as one unit. The control gets a unique id so
@@ -96,7 +96,7 @@ export function FormField({
         <p
           id={errorId}
           role="alert"
-          className="mt-1.5 text-sm font-semibold text-red-700"
+          className="mt-1.5 text-sm font-semibold text-error"
         >
           {error}
         </p>

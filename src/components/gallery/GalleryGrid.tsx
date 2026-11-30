@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Lightbox } from "../common/Lightbox";
+import { OpenPhotoHint } from "../common/OpenPhotoHint";
 import { ResponsiveImage } from "../common/ResponsiveImage";
 import { SampleTag } from "../common/SampleTag";
 import type { GalleryImage } from "../../types/content";
@@ -16,6 +17,7 @@ export function GalleryGrid({ images }: GalleryGridProps) {
   return (
     <>
       <ul
+        role="list"
         aria-label="Photos"
         className="columns-2 gap-3 sm:gap-4 md:columns-3 xl:columns-4"
       >
@@ -31,9 +33,10 @@ export function GalleryGrid({ images }: GalleryGridProps) {
                     event.currentTarget.focus();
                     setOpenIndex(index);
                   }}
-                  className="block min-h-11 w-full cursor-zoom-in overflow-hidden rounded-lg ring-1 ring-earth-700/10"
+                  className="relative block min-h-11 w-full cursor-zoom-in overflow-hidden rounded-lg ring-1 ring-earth-700/10"
                   style={{ aspectRatio: `${image.width} / ${image.height}` }}
                 >
+                  <OpenPhotoHint />
                   <ResponsiveImage
                     asset={image}
                     sizes="(min-width:1280px) 25vw, (min-width:768px) 33vw, 50vw"

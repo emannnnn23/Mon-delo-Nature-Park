@@ -29,16 +29,23 @@ export function AdminModal({
   wide = false,
   busy = false,
 }: AdminModalProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const close = () => {
     if (!busy) onClose();
   };
-  useFocusTrap(panelRef, true, close, { initialFocusRef: closeRef });
+  useFocusTrap(panelRef, true, close, {
+    initialFocusRef: closeRef,
+    overlayRef,
+  });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-ink-900/60"

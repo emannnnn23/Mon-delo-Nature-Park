@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
@@ -35,22 +36,77 @@ async function fillValid(user: ReturnType<typeof userEvent.setup>) {
 const sendButton = () => screen.getByRole("button", { name: /send message/i });
 
 describe("ContactForm", () => {
-  it("shows four errors on an empty submit and links them to the fields", async () => {
+  it("shows one error summary on an empty submit and moves focus to it", async () => {
     const onSubmit = vi.fn<ContactSubmit>().mockResolvedValue("ok");
     const user = userEvent.setup();
     render(<ContactForm onSubmit={onSubmit} />);
     await user.click(sendButton());
 
-    expect(screen.getAllByRole("alert")).toHaveLength(4);
+    // One alert for the whole form, not one per field.
+    const summary = screen.getByRole("alert");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    await waitFor(() => expect(summary).toHaveFocus());
+    expect(summary).toHaveTextContent(/please fix/i);
+    expect(within(summary).getAllByRole("link")).toHaveLength(4);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("links each summary entry to its field, which keeps aria-invalid and aria-describedby", async () => {
+    const user = userEvent.setup();
+    render(<ContactForm onSubmit={vi.fn<ContactSubmit>()} />);
+    await user.click(sendButton());
+
+    const summary = screen.getByRole("alert");
     const name = screen.getByLabelText(/full name/i);
     expect(name).toHaveAttribute("aria-invalid", "true");
     const describedBy = name.getAttribute("aria-describedby");
     expect(describedBy).toBeTruthy();
-    expect(document.getElementById(describedBy as string)).toHaveTextContent(
-      /name/i,
-    );
+    const errorText = document.getElementById(describedBy as string);
+    expect(errorText).toHaveTextContent(/name/i);
+    expect(errorText).not.toHaveAttribute("role");
+
+    const [first, , , last] = within(summary).getAllByRole("link");
+    expect(first).toHaveAttribute("href", `#${name.id}`);
+    await user.click(first);
     expect(name).toHaveFocus();
-    expect(onSubmit).not.toHaveBeenCalled();
+    await user.click(last);
+    expect(screen.getByLabelText(/message/i)).toHaveFocus();
+  });
+
+  it("lists the summary entries in field order, with the same text as the field errors", async () => {
+    const user = userEvent.setup();
+    render(<ContactForm onSubmit={vi.fn<ContactSubmit>()} />);
+    await user.click(sendButton());
+    const links = within(screen.getByRole("alert")).getAllByRole("link");
+    for (const link of links) {
+      const field = document.getElementById(
+        link.getAttribute("href")?.slice(1) ?? "",
+      );
+      // The message field is described by its count first, then the error.
+      const errorId =
+        field?.getAttribute("aria-describedby")?.split(" ").pop() ?? "";
+      expect(document.getElementById(errorId)).toHaveTextContent(
+        link.textContent ?? "",
+      );
+    }
+    expect(links.map((l) => l.getAttribute("href")?.split("-").pop())).toEqual([
+      "fullName",
+      "email",
+      "subject",
+      "message",
+    ]);
+  });
+
+  it("clears the summary once the form is valid and sends", async () => {
+    const onSubmit = vi.fn<ContactSubmit>().mockResolvedValue("ok");
+    const user = userEvent.setup();
+    render(<ContactForm onSubmit={onSubmit} />);
+    await user.click(sendButton());
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    await fillValid(user);
+    await user.click(sendButton());
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("marks required fields and leaves phone optional", () => {
@@ -365,9 +421,10 @@ describe("ContactForm", () => {
       target: { value: "a".repeat(5001) },
     });
     await user.click(sendButton());
+    // Once in the summary and once under the field.
     expect(
-      await screen.findByText(/5000 characters or fewer/i),
-    ).toBeInTheDocument();
+      await screen.findAllByText(/5000 characters or fewer/i),
+    ).toHaveLength(2);
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

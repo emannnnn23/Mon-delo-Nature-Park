@@ -40,6 +40,19 @@ function formatDate(iso: string): string {
 const ACTION =
   "inline-flex min-h-11 items-center justify-center rounded-full border px-5 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60";
 
+/**
+ * `mailto:` link that opens the owner's mail app to answer a message. The
+ * address and subject come from the message itself and are encoded, so nothing
+ * a visitor typed can add a second header (such as a hidden copy) to the draft.
+ */
+export function replyHref(message: MessageRow): string {
+  const address = encodeURIComponent(message.email).replace(/%40/g, "@");
+  // One line: a line break would end the header and start another.
+  const oneLine = message.subject.replace(/\s+/g, " ").trim();
+  const subject = encodeURIComponent(`Re: ${oneLine}`);
+  return `mailto:${address}?subject=${subject}`;
+}
+
 type DetailProps = {
   message: MessageRow;
   busy: boolean;
@@ -96,13 +109,13 @@ function MessageDetail({
       </p>
 
       {error ? (
-        <p role="alert" className="mt-5 font-semibold text-red-700">
+        <p role="alert" className="mt-5 font-semibold text-error">
           {error}
         </p>
       ) : null}
 
       {confirming ? (
-        <div className="mt-6 rounded-xl border border-red-700/40 bg-ivory-50 p-4">
+        <div className="mt-6 rounded-xl border border-error/40 bg-ivory-50 p-4">
           <p className="font-semibold text-ink-900">
             Delete this message? This can&apos;t be undone.
           </p>
@@ -120,7 +133,7 @@ function MessageDetail({
               type="button"
               disabled={busy}
               onClick={onDelete}
-              className={`${ACTION} border-red-700 bg-red-700 text-white`}
+              className={`${ACTION} border-error bg-error text-white`}
             >
               Delete message
             </button>
@@ -128,6 +141,13 @@ function MessageDetail({
         </div>
       ) : (
         <div className="mt-6 flex flex-wrap gap-3">
+          <a
+            href={replyHref(message)}
+            aria-label={`Reply by email to ${message.full_name}`}
+            className={`${ACTION} border-forest-900 bg-forest-900 text-ivory-50`}
+          >
+            Reply by email
+          </a>
           {message.status === "archived" ? (
             <button
               type="button"
@@ -152,7 +172,7 @@ function MessageDetail({
             type="button"
             disabled={busy}
             onClick={() => setConfirming(true)}
-            className={`${ACTION} border-red-700 text-red-700`}
+            className={`${ACTION} border-error text-error`}
           >
             Delete
           </button>
@@ -260,7 +280,7 @@ export function MessagesPage({ messages: initial }: MessagesPageProps) {
       </nav>
 
       {error && !open ? (
-        <p role="alert" className="mt-5 font-semibold text-red-700">
+        <p role="alert" className="mt-5 font-semibold text-error">
           {error}
         </p>
       ) : null}

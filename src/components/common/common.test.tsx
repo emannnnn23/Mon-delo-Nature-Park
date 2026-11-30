@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { MediaAsset } from "../../types/content";
 import { Button } from "./Button";
@@ -190,6 +190,42 @@ describe("ResponsiveImage", () => {
 });
 
 describe("Logo", () => {
+  it("shows a custom park name, split over the two wordmark lines", () => {
+    const { container } = render(<Logo name="Mondelos Eco Park" />);
+    expect(
+      screen.getByRole("img", { name: "Mondelos Eco Park" }),
+    ).toBeInTheDocument();
+    const lines = container.querySelectorAll("[aria-hidden] > span");
+    expect(lines[0]).toHaveTextContent("MONDELOS");
+    expect(lines[1]).toHaveTextContent("ECO PARK");
+  });
+
+  it("shows one line for a one-word name", () => {
+    const { container } = render(<Logo name="Mondelos" />);
+    expect(screen.getByRole("img", { name: "Mondelos" })).toBeInTheDocument();
+    expect(container.querySelectorAll("[aria-hidden] > span")).toHaveLength(1);
+  });
+
+  it.each(["", "   ", "\n\t"])(
+    "falls back to the built-in name for a blank name %j",
+    (blank) => {
+      const { container } = render(<Logo name={blank} />);
+      expect(
+        screen.getByRole("img", { name: "Mondelos Nature Park" }),
+      ).toBeInTheDocument();
+      const lines = container.querySelectorAll("[aria-hidden] > span");
+      expect(lines[0]).toHaveTextContent("MONDELOS");
+      expect(lines[1]).toHaveTextContent("NATURE PARK");
+    },
+  );
+
+  it("trims the name it shows", () => {
+    render(<Logo name="  Mondelos Eco Park " />);
+    expect(
+      screen.getByRole("img", { name: "Mondelos Eco Park" }),
+    ).toBeInTheDocument();
+  });
+
   it("has an accessible name", () => {
     render(<Logo tone="dark" />);
     expect(
@@ -262,6 +298,32 @@ describe("Reveal", () => {
     const { container } = render(<Reveal>Hello</Reveal>);
     expect(container.innerHTML).not.toContain("opacity-0");
     expect(screen.getByText("Hello")).toBeInTheDocument();
+  });
+
+  it("never creates an IntersectionObserver under reduced motion, and never arms", () => {
+    const created = vi.fn();
+    class CountingObserver {
+      constructor() {
+        created();
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+      unobserve = vi.fn();
+    }
+    vi.stubGlobal("IntersectionObserver", CountingObserver);
+    placeBelowFold();
+
+    // Control: with motion allowed the same element is watched.
+    mockMatchMedia(false);
+    render(<Reveal>Control</Reveal>);
+    expect(created).toHaveBeenCalledTimes(1);
+    cleanup();
+    created.mockClear();
+
+    mockMatchMedia(true);
+    const { container } = render(<Reveal>Hello</Reveal>);
+    expect(created).not.toHaveBeenCalled();
+    expect(container.innerHTML).not.toContain("opacity-0");
   });
 
   it("has no opacity-0 class without IntersectionObserver", () => {

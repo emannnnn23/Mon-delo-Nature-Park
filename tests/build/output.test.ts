@@ -43,6 +43,53 @@ describe.skipIf(!built)("build output", () => {
     expect(html).toContain("Find Your Peace");
   });
 
+  it("names the site in og:site_name, matching the park name in the home title", () => {
+    const html = read("index.html");
+    const siteName = html.match(
+      /<meta property="og:site_name" content="([^"]+)"/,
+    )?.[1];
+    expect(siteName).toBeTruthy();
+    expect(html).toContain(`<title>${siteName} — Kawayan, Biliran</title>`);
+    for (const file of htmlFiles()) {
+      if (file === "__spa-fallback.html") continue;
+      expect(read(file), file).toContain('<meta property="og:site_name"');
+    }
+  });
+
+  describe("header before the page is ready", () => {
+    const headerClasses = (file: string) => {
+      const match = read(file).match(/<header\b[^>]*class="([^"]*)"/);
+      if (!match) throw new Error(`${file}: no <header> with a class`);
+      return match[1].split(/\s+/);
+    };
+
+    it("is not sticky and transparent together on any page, so it cannot float unreadable over the page", () => {
+      for (const file of htmlFiles()) {
+        if (file === "__spa-fallback.html") continue;
+        const classes = headerClasses(file);
+        expect(
+          classes.includes("sticky") && classes.includes("bg-transparent"),
+          file,
+        ).toBe(false);
+      }
+    });
+
+    it("scrolls away with the hero on the home page", () => {
+      const classes = headerClasses("index.html");
+      expect(classes).not.toContain("sticky");
+      expect(classes).toContain("bg-transparent");
+      expect(classes).toContain("-mb-20");
+    });
+
+    it("is sticky and solid from the start on the other pages", () => {
+      for (const file of ["gallery/index.html", join("404", "index.html")]) {
+        const classes = headerClasses(file);
+        expect(classes, file).toContain("sticky");
+        expect(classes, file).toContain("bg-forest-900");
+      }
+    });
+  });
+
   it("writes only absolute og:image URLs", () => {
     for (const file of htmlFiles()) {
       for (const m of read(file).matchAll(
@@ -85,7 +132,14 @@ describe.skipIf(!built)("build output", () => {
       const xml = sitemap();
       expect(xml).toContain("/discover</loc>");
       expect(xml).toContain("/gallery</loc>");
-      expect(xml).toMatch(/<loc>https?:\/\/[^<]+[^/<]\/<\/loc>/);
+      // The home entry, and only it, keeps the slash after the host.
+      const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+      const home = locs.filter((loc) => new URL(loc).pathname === "/");
+      expect(home).toHaveLength(1);
+      expect(home[0]).toMatch(/^https?:\/\/[^/]+\/$/);
+      for (const loc of locs.filter((loc) => loc !== home[0])) {
+        expect(loc, "only the home entry ends in a slash").not.toMatch(/\/$/);
+      }
       expect(xml).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
     });
 
@@ -193,12 +247,50 @@ describe.skipIf(!built)("build output", () => {
     });
   });
 
+  describe("404.html", () => {
+    const html = () => read("404.html");
+
+    it("is the not-found page", () => {
+      expect(html()).toContain("Page not found");
+      expect(html()).toMatch(/<h1[^>]*>Page not found<\/h1>/);
+    });
+
+    it("has no scripts and no module preloads, so nothing needs hydrating", () => {
+      expect(html()).not.toContain("<script");
+      expect(html()).not.toContain("modulepreload");
+    });
+
+    it("keeps the stylesheet", () => {
+      expect(html()).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css"/);
+    });
+
+    it("has exactly one noindex tag", () => {
+      expect(html().match(/<meta name="robots" content="noindex"\/>/g)).toHaveLength(
+        1,
+      );
+    });
+
+    it("has one policy and no script hashes", () => {
+      const metas =
+        html().match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/g) ?? [];
+      expect(metas).toHaveLength(1);
+      expect(metas[0]).not.toContain("sha256-");
+      expect(metas[0]).toContain("script-src 'self';");
+    });
+
+    it("offers no menu button and only plain links", () => {
+      expect(html()).not.toContain("<button");
+      expect(html()).toMatch(/<a [^>]*href="\/visit"/);
+    });
+  });
+
   describe("Content-Security-Policy", () => {
     it("covers the home page, the SPA fallback and the 404 page", () => {
       const files = htmlFiles();
       expect(files).toContain("index.html");
       expect(files).toContain("__spa-fallback.html");
       expect(files).toContain(join("404", "index.html"));
+      expect(files).toContain("404.html");
     });
 
     it("puts one policy right after the charset in <head> of every page, before any script, with every inline script hashed", () => {
@@ -213,11 +305,17 @@ describe.skipIf(!built)("build output", () => {
         if (!head) {
           throw new Error(`${file}: policy not right after the charset meta`);
         }
-        expect(html.indexOf("<script"), file).toBeGreaterThan(
-          html.indexOf("Content-Security-Policy"),
-        );
+        // 404.html has no script at all; every other page has some.
+        if (file === "404.html") expect(html).not.toContain("<script");
+        else {
+          expect(html.indexOf("<script"), file).toBeGreaterThan(
+            html.indexOf("Content-Security-Policy"),
+          );
+        }
         const csp = head[1];
-        expect(csp, file).toContain("script-src 'self' ");
+        expect(csp, file).toContain(
+          file === "404.html" ? "script-src 'self';" : "script-src 'self' ",
+        );
         for (const m of html.matchAll(/<script\b([^>]*)>([^]*?)<\/script>/g)) {
           if (/\bsrc\s*=/.test(m[1])) continue;
           const hash = `'sha256-${createHash("sha256").update(m[2]).digest("base64")}'`;
@@ -252,6 +350,24 @@ describe.skipIf(!built)("build output", () => {
       );
     });
 
+    it("tells search engines not to index or follow the admin, with and without a sub-path", () => {
+      const { headers } = config();
+      for (const source of ["/admin", "/admin/(.*)"]) {
+        const entry = headers.find((h) => h.source === source);
+        expect(entry?.headers).toContainEqual({
+          key: "X-Robots-Tag",
+          value: "noindex, nofollow",
+        });
+      }
+    });
+
+    it("sends X-Robots-Tag for the admin only", () => {
+      for (const entry of config().headers) {
+        const sends = entry.headers.some((h) => h.key === "X-Robots-Tag");
+        expect(sends).toBe(entry.source.startsWith("/admin"));
+      }
+    });
+
     it("caches hashed assets for a year", () => {
       const assets = config().headers.find((h) => h.source === "/assets/(.*)");
       expect(assets?.headers).toContainEqual({
@@ -271,17 +387,12 @@ describe.skipIf(!built)("build output", () => {
       expect(existsSync(join(BUILD_DIR, "__spa-fallback.html"))).toBe(true);
     });
 
-    it("sends other unknown pages to the SPA fallback, which shows the not-found page, but never assets or files", () => {
-      const catchAll = config().rewrites.at(-1);
-      if (!catchAll) throw new Error("vercel.json has no rewrites");
-      const matches = (path: string) =>
-        new RegExp(`^${catchAll.source}$`).test(path);
-      expect(matches("/no/such/page")).toBe(true);
-      expect(matches("/typo")).toBe(true);
-      expect(matches("/assets/missing.js")).toBe(false);
-      expect(matches("/sitemap.xml")).toBe(false);
-      expect(matches("/favicon.ico")).toBe(false);
-      expect(matches("/discover/x.data")).toBe(false);
+    it("has no catch-all rewrite, so other unknown pages get 404.html with a real 404", () => {
+      const { rewrites } = config();
+      expect(rewrites.map((r) => r.source)).toEqual([
+        "/admin/:path*",
+        "/discover/:slug",
+      ]);
     });
 
     it("pre-renders the not-found page with one noindex tag", () => {

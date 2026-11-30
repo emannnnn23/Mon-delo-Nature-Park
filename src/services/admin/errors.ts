@@ -1,3 +1,5 @@
+import { diagnoseSession } from "~/services/auth";
+
 /**
  * An error safe to show to the site owner. `friendly` is the only text a page
  * should display; `code` is the Postgres/PostgREST code (or one of ours) for
@@ -26,7 +28,6 @@ const SESSION_CODES = new Set([
   "42501", // insufficient_privilege (RLS rejected the write)
   "PGRST301", // JWT expired / invalid
   "PGRST303", // JWT claims invalid
-  "NO_ROWS", // ours: an RLS-filtered write touched 0 rows
 ]);
 
 const NETWORK_MESSAGE =
@@ -85,9 +86,27 @@ export function toFriendlyError(
   return new AdminError(code ?? "UNKNOWN", GENERIC);
 }
 
-/** Shown when an RLS-filtered write changed nothing: the session is gone. */
-export function noRowsError(): AdminError {
-  return new AdminError("NO_ROWS", SESSION_EXPIRED);
+const ITEM_GONE =
+  "This item no longer exists — it may have been deleted in another tab. Reload to see the latest list.";
+const NO_ACCESS = "This account doesn't have access to make changes.";
+
+/**
+ * Explains a write that changed no rows. That happens when row level security
+ * hid the row from a session that ended, but also when the row was deleted in
+ * another tab, so the session is checked: still valid means the row is gone.
+ * Throw the result: `throw await explainNoRows()`.
+ */
+export async function explainNoRows(): Promise<AdminError> {
+  switch (await diagnoseSession()) {
+    case "valid":
+      return new AdminError("NOT_FOUND", ITEM_GONE);
+    case "expired":
+      return new AdminError("NO_ROWS", SESSION_EXPIRED);
+    case "no-access":
+      return new AdminError("NO_ACCESS", NO_ACCESS);
+    default:
+      return new AdminError("NO_ROWS", GENERIC);
+  }
 }
 
 /** Shown when the site has no Supabase env. */

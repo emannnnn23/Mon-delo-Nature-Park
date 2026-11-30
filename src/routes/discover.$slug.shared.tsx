@@ -13,6 +13,7 @@ import { loadForClient } from "~/lib/routeData";
 import {
   buildMeta,
   defaultShareImage,
+  parkNameFromMatches,
   shareImageUrl,
   SITE_URL,
 } from "~/lib/meta";
@@ -65,11 +66,12 @@ export function meta({
   matches?: Parameters<typeof defaultShareImage>[0];
 }) {
   const attraction = loaderData?.attraction;
+  const siteName = parkNameFromMatches(matches);
   return buildMeta({
     title: attraction?.name ?? "Page not found",
     description:
-      attraction?.summary ??
-      "This page could not be found at Mondelos Nature Park.",
+      attraction?.summary ?? `This page could not be found at ${siteName}.`,
+    siteName,
     path: `/discover/${params.slug}`,
     // The attraction's own cover wins over the park-wide default.
     image: shareImageUrl(attraction?.cover) ?? defaultShareImage(matches),

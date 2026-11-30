@@ -127,6 +127,22 @@ describe("announcementSchema", () => {
     expect(result.data?.endsAt).toBe("2026-12-02T01:00:00.000Z");
   });
 
+  it("reads form times as Philippine time even when the device is elsewhere", () => {
+    const before = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    try {
+      const result = announcementSchema.safeParse({
+        ...goodAnnouncement,
+        startsAt: "2026-12-01T09:00",
+        endsAt: "2026-12-02T09:00",
+      });
+      expect(result.data?.startsAt).toBe("2026-12-01T01:00:00.000Z");
+      expect(result.data?.endsAt).toBe("2026-12-02T01:00:00.000Z");
+    } finally {
+      process.env.TZ = before;
+    }
+  });
+
   it("rejects an end before the start", () => {
     const result = announcementSchema.safeParse({
       ...goodAnnouncement,

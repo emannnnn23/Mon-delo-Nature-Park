@@ -98,7 +98,7 @@ export function DiscoverPreview({
           </Link>
         </div>
 
-        <ul className={layout.list}>
+        <ul role="list" className={layout.list}>
           {attractions.map((attraction, index) => (
             <li key={attraction.id} className={layout.item(index) || undefined}>
               <AttractionCard

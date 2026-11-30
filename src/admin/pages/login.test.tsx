@@ -60,6 +60,16 @@ describe("LoginPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("says access could not be confirmed for ?reason=unconfirmed", async () => {
+    renderAt("/admin/login?reason=unconfirmed");
+    expect(
+      await screen.findByText(
+        "We couldn\u2019t confirm your admin access right now. Please try again in a few minutes.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/signed out/i)).not.toBeInTheDocument();
+  });
+
   it("explains a not-admin sign-out for ?reason=not-admin", async () => {
     renderAt("/admin/login?reason=not-admin");
     expect(

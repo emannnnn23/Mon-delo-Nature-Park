@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { AdminModal } from "~/admin/components/AdminModal";
+import { ConfirmDialog } from "~/admin/components/ConfirmDialog";
 import { CONTROL_CLASS, FormField } from "~/admin/components/FormField";
 import { FocalPointPicker } from "~/admin/components/FocalPointPicker";
 import { MediaGrid } from "~/admin/components/MediaGrid";
@@ -186,7 +187,7 @@ function MediaEditor({ row, onClose, onSaved, onDeleted }: EditorProps) {
           </section>
 
           {message ? (
-            <p role="alert" className="font-semibold text-red-700">
+            <p role="alert" className="font-semibold text-error">
               {message}
             </p>
           ) : null}
@@ -195,7 +196,7 @@ function MediaEditor({ row, onClose, onSaved, onDeleted }: EditorProps) {
             <div
               role="group"
               aria-labelledby="media-delete-title"
-              className="rounded-xl border border-red-700 p-4"
+              className="rounded-xl border border-error p-4"
             >
               <h3
                 id="media-delete-title"
@@ -221,7 +222,7 @@ function MediaEditor({ row, onClose, onSaved, onDeleted }: EditorProps) {
                   type="button"
                   disabled={busy}
                   onClick={() => void handleDelete()}
-                  className={`${SECONDARY} border-red-700 bg-red-700 text-white hover:brightness-110`}
+                  className={`${SECONDARY} border-error bg-error text-white hover:brightness-110`}
                 >
                   Delete photo
                 </button>
@@ -237,7 +238,7 @@ function MediaEditor({ row, onClose, onSaved, onDeleted }: EditorProps) {
                   setMessage(null);
                   setConfirming(true);
                 }}
-                className={`${SECONDARY} border-red-700 text-red-700 hover:bg-red-700 hover:text-white`}
+                className={`${SECONDARY} border-error text-error hover:bg-error hover:text-white`}
               >
                 Delete
               </button>
@@ -267,6 +268,9 @@ export function MediaLibraryPage({
 }) {
   const [rows, setRows] = useState(initialMedia);
   const [uploading, setUploading] = useState(false);
+  // True while the open upload panel is sending photos.
+  const [sending, setSending] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = rows.find((r) => r.id === editingId) ?? null;
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -297,7 +301,10 @@ export function MediaLibraryPage({
         <Button
           type="button"
           aria-expanded={uploading}
-          onClick={() => setUploading((v) => !v)}
+          onClick={() => {
+            if (uploading && sending) setConfirmClose(true);
+            else setUploading((v) => !v);
+          }}
         >
           {uploading ? "Close upload" : "Upload photos"}
         </Button>
@@ -308,10 +315,26 @@ export function MediaLibraryPage({
           <MediaUploader
             purpose="gallery"
             multiple
+            onBusyChange={setSending}
             onUploaded={(added) => setRows((cur) => [...added, ...cur])}
           />
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmClose}
+        title="Close the upload?"
+        body="An upload is still in progress. Close anyway? The upload will be cancelled."
+        confirmLabel="Close anyway"
+        cancelLabel="Keep uploading"
+        destructive
+        onCancel={() => setConfirmClose(false)}
+        onConfirm={() => {
+          setConfirmClose(false);
+          setSending(false);
+          setUploading(false);
+        }}
+      />
 
       <div className="mt-8">
         {rows.length === 0 ? (

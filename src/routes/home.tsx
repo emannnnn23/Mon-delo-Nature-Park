@@ -1,15 +1,22 @@
 import { placeholders } from "~/content/placeholders";
 import { homeMetaDescription, selectHomeContent } from "~/lib/homeContent";
 import { serializeJsonLd, touristAttractionJsonLd } from "~/lib/jsonLd";
-import { buildMeta, defaultShareImage, SITE_URL } from "~/lib/meta";
+import {
+  buildMeta,
+  defaultShareImage,
+  parkNameFromMatches,
+  SITE_URL,
+} from "~/lib/meta";
 import { loadForBuild, loadForClient } from "~/lib/routeData";
 import { HomePage } from "~/pages/HomePage";
 
 import type { Route } from "./+types/home";
 
 export function meta({ loaderData, matches }: Route.MetaArgs) {
+  const siteName = parkNameFromMatches(matches);
   return buildMeta({
-    description: homeMetaDescription(loaderData?.sections ?? []),
+    description: homeMetaDescription(loaderData?.sections ?? [], siteName),
+    siteName,
     path: "/",
     image: defaultShareImage(matches),
     siteUrl: SITE_URL,

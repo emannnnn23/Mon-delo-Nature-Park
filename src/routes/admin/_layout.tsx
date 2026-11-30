@@ -10,10 +10,16 @@ import { adminContext } from "~/admin/context";
 import { AdminListSkeleton } from "~/admin/components/AdminListSkeleton";
 import { AdminSpinner } from "~/admin/components/AdminSpinner";
 import { isAdminListPath } from "~/admin/lib/listRoutes";
+import { skipSearchOnlyRevalidation } from "~/admin/lib/revalidate";
 import { AdminErrorPage } from "~/admin/pages/AdminErrorPage";
 import { AdminUnavailablePage } from "~/admin/pages/AdminUnavailablePage";
 import { AdminLayout } from "~/admin/layouts/AdminLayout";
-import { getAdminStatus, getSessionEmail, signOut } from "~/services/auth";
+import {
+  getAdminStatus,
+  getSessionEmail,
+  signOut,
+  signedInRecently,
+} from "~/services/auth";
 import type { Route } from "./+types/_layout";
 
 export function meta() {
@@ -30,7 +36,9 @@ export function meta() {
  * row level security in the database is what actually protects the data.
  *
  * - not signed in: redirect to login, remembering the path
- * - signed in but `is_admin` says no: sign out, redirect with a reason
+ * - signed in but `is_admin` says no: sign out and redirect with the reason,
+ *   "expired" when the session ended or was revoked, "not-admin" when the
+ *   account is not an admin
  * - the check could not be completed (offline, server error): throw a 503 that
  *   the layout's ErrorBoundary shows as a retry screen. No admin content, and
  *   no sign-out, because the session may be fine.
@@ -43,6 +51,17 @@ const adminGuard: Route.ClientMiddlewareFunction = async (
 
   if (status === "unavailable") {
     throw data(null, { status: 503 });
+  }
+
+  if (status === "expired") {
+    // The server ended or revoked the session: say so, not "no access". Just
+    // after a sign-in that cannot be true, so say the check failed instead.
+    const reason = signedInRecently() ? "unconfirmed" : "expired";
+    await signOut();
+    const { pathname } = new URL(request.url);
+    throw redirect(
+      `/admin/login?reason=${reason}&next=${encodeURIComponent(pathname)}`,
+    );
   }
 
   if (status === "not-admin") {
@@ -62,6 +81,13 @@ const adminGuard: Route.ClientMiddlewareFunction = async (
 };
 
 export const clientMiddleware: Route.ClientMiddlewareFunction[] = [adminGuard];
+
+// Without this the layout's loader (and the pages loaded under it) would run
+// again for every change of the query string, such as a gallery filter or a
+// tab, which swaps the page for the loading skeleton and drops what the owner
+// has typed. Anything else (a new page, a form submission, Retry) revalidates
+// as usual.
+export const shouldRevalidate = skipSearchOnlyRevalidation;
 
 // Client-only: no `loader`, so nothing here is prerendered. This loader exists
 // to hand the guard's result to the layout (and so that errors thrown by the

@@ -10,12 +10,16 @@ const NOTICES: Record<string, string> = {
   // Supabase cannot say why a session ended (expired, revoked, or signed out
   // in another tab), so the copy does not claim a cause.
   expired: "You’ve been signed out. Please sign in again.",
+  // A fresh sign-in the database turned away straight away: it did not run
+  // out, the check itself failed.
+  unconfirmed:
+    "We couldn’t confirm your admin access right now. Please try again in a few minutes.",
   "not-admin":
     "This account doesn’t have access to the admin. Please sign in with an admin account.",
 };
 
 const FIELD =
-  "mt-1.5 block min-h-11 w-full rounded-lg border border-earth-600/50 bg-white px-3.5 py-2 text-base text-ink-900 aria-[invalid=true]:border-red-700";
+  "mt-1.5 block min-h-11 w-full rounded-lg border border-earth-600/50 bg-white px-3.5 py-2 text-base text-ink-900 aria-[invalid=true]:border-error";
 
 type LoginPageProps = {
   /** False when the site has no Supabase env, so signing in cannot work. */
@@ -141,7 +145,7 @@ export function LoginPage({ configured }: LoginPageProps) {
               ref={errorRef}
               role="alert"
               tabIndex={-1}
-              className="rounded-sm text-sm font-semibold text-red-700"
+              className="rounded-sm text-sm font-semibold text-error"
             >
               {error ? <p className="mt-4">{error.message}</p> : null}
             </div>

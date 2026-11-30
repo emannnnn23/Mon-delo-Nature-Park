@@ -1,9 +1,11 @@
 import { getSupabase } from "~/lib/supabase";
 import {
+  diagnoseSession,
   getAdminStatus,
   getSessionEmail,
   isAuthConfigured,
   signIn,
+  signedInRecently,
   signOut,
   subscribeToSignOut,
 } from "./auth";
@@ -20,6 +22,12 @@ type FakeOptions = {
   isAdmin?: { data: unknown; error: unknown };
   rpcThrows?: boolean;
   signOutThrows?: boolean;
+  /** What auth.getUser() answers (the server's view of the session). */
+  user?: { data: { user: { id: string } | null }; error: unknown };
+  getUserThrows?: boolean;
+  /** What the signed-in user's own profiles row query answers. */
+  profile?: { data: { role: string } | null; error: unknown };
+  profileThrows?: boolean;
 };
 
 function fakeClient(options: FakeOptions = {}) {
@@ -41,6 +49,10 @@ function fakeClient(options: FakeOptions = {}) {
         data: { session: options.session ?? null },
         error: options.sessionError ?? null,
       })),
+      getUser: vi.fn(async () => {
+        if (options.getUserThrows) throw new TypeError("Failed to fetch");
+        return options.user ?? { data: { user: { id: "u1" } }, error: null };
+      }),
       onAuthStateChange: vi.fn((cb: AuthListener) => {
         listener = cb;
         return { data: { subscription: { unsubscribe } } };
@@ -49,6 +61,18 @@ function fakeClient(options: FakeOptions = {}) {
     rpc: vi.fn(async () => {
       if (options.rpcThrows) throw new Error("network");
       return options.isAdmin ?? { data: true, error: null };
+    }),
+    from: vi.fn((table: string) => {
+      const query = {
+        select: () => query,
+        eq: () => query,
+        maybeSingle: async () => {
+          if (table !== "profiles") throw new Error(`unexpected ${table}`);
+          if (options.profileThrows) throw new TypeError("Failed to fetch");
+          return options.profile ?? { data: { role: "admin" }, error: null };
+        },
+      };
+      return query;
     }),
   };
   vi.mocked(getSupabase).mockReturnValue(client as never);
@@ -117,6 +141,34 @@ describe("signIn", () => {
   });
 });
 
+describe("signedInRecently", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is true just after a successful sign-in, then false once it has been a while", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-28T10:00:00Z") });
+    fakeClient();
+    await signIn("a@b.co", "pw");
+    expect(signedInRecently()).toBe(true);
+    vi.advanceTimersByTime(29_000);
+    expect(signedInRecently()).toBe(true);
+    vi.advanceTimersByTime(2_000);
+    expect(signedInRecently()).toBe(false);
+  });
+
+  it("is false after a failed sign-in or a sign-out", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-28T10:00:00Z") });
+    fakeClient({
+      signInResult: { error: { code: "invalid_credentials", message: "x" } },
+    });
+    await signIn("a@b.co", "wrong");
+    expect(signedInRecently()).toBe(false);
+    fakeClient();
+    await signIn("a@b.co", "pw");
+    await signOut();
+    expect(signedInRecently()).toBe(false);
+  });
+});
+
 describe("isAuthConfigured", () => {
   it("follows the client", () => {
     vi.mocked(getSupabase).mockReturnValue(null);
@@ -144,13 +196,44 @@ describe("getAdminStatus", () => {
     expect(client.rpc).not.toHaveBeenCalled();
   });
 
-  it("is not-admin when is_admin is false", async () => {
+  it("is not-admin when is_admin is false and the profile is not an admin", async () => {
     const { client } = fakeClient({
       session: { user: { email: "a@b.co" } },
       isAdmin: { data: false, error: null },
+      profile: { data: null, error: null },
     });
     expect(await getAdminStatus()).toBe("not-admin");
     expect(client.rpc).toHaveBeenCalledWith("is_admin");
+  });
+
+  it("is expired when is_admin is false but the profile is still an admin", async () => {
+    fakeClient({
+      session: { user: { email: "a@b.co" } },
+      isAdmin: { data: false, error: null },
+    });
+    expect(await getAdminStatus()).toBe("expired");
+  });
+
+  it("is expired when is_admin is false and the server says the session is gone", async () => {
+    const { client } = fakeClient({
+      session: { user: { email: "a@b.co" } },
+      isAdmin: { data: false, error: null },
+      user: {
+        data: { user: null },
+        error: { name: "AuthSessionMissingError", status: 400 },
+      },
+    });
+    expect(await getAdminStatus()).toBe("expired");
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it("is unavailable when is_admin is false and the profile cannot be read", async () => {
+    fakeClient({
+      session: { user: { email: "a@b.co" } },
+      isAdmin: { data: false, error: null },
+      profile: { data: null, error: { code: "XX000" } },
+    });
+    expect(await getAdminStatus()).toBe("unavailable");
   });
 
   it("is admin when is_admin is true", async () => {
@@ -180,6 +263,72 @@ describe("getAdminStatus", () => {
     expect(await getAdminStatus()).toBe("unavailable");
     fakeClient({ session: { user: {} }, isAdmin: { data: null, error: null } });
     expect(await getAdminStatus()).toBe("unavailable");
+  });
+});
+
+describe("diagnoseSession", () => {
+  const session = { user: { email: "a@b.co" } };
+
+  it("is unknown without a client", async () => {
+    vi.mocked(getSupabase).mockReturnValue(null);
+    expect(await diagnoseSession()).toBe("unknown");
+  });
+
+  it("is valid when the server knows the session, the profile is an admin and is_admin is true", async () => {
+    fakeClient({ session });
+    expect(await diagnoseSession()).toBe("valid");
+  });
+
+  it.each([
+    [{ name: "AuthSessionMissingError", status: 400 }],
+    [{ status: 401, code: "bad_jwt" }],
+    [{ status: 403, code: "session_not_found" }],
+  ])("is expired when getUser says the session is gone (%j)", async (error) => {
+    fakeClient({ session, user: { data: { user: null }, error } });
+    expect(await diagnoseSession()).toBe("expired");
+  });
+
+  it("is expired when getUser returns no user and no error", async () => {
+    fakeClient({ session, user: { data: { user: null }, error: null } });
+    expect(await diagnoseSession()).toBe("expired");
+  });
+
+  it("is expired when the profile is an admin but is_admin is false", async () => {
+    fakeClient({ session, isAdmin: { data: false, error: null } });
+    expect(await diagnoseSession()).toBe("expired");
+  });
+
+  it("is no-access when the own profile is not an admin", async () => {
+    const { client } = fakeClient({
+      session,
+      profile: { data: null, error: null },
+    });
+    expect(await diagnoseSession()).toBe("no-access");
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
+  it("is unknown when the network fails", async () => {
+    fakeClient({ session, getUserThrows: true });
+    expect(await diagnoseSession()).toBe("unknown");
+    fakeClient({
+      session,
+      user: {
+        data: { user: null },
+        error: { name: "AuthRetryableFetchError", status: 0 },
+      },
+    });
+    expect(await diagnoseSession()).toBe("unknown");
+    fakeClient({ session, profileThrows: true });
+    expect(await diagnoseSession()).toBe("unknown");
+    fakeClient({ session, rpcThrows: true });
+    expect(await diagnoseSession()).toBe("unknown");
+  });
+
+  it("is unknown when the profile read errors or is_admin gives an odd answer", async () => {
+    fakeClient({ session, profile: { data: null, error: { code: "XX" } } });
+    expect(await diagnoseSession()).toBe("unknown");
+    fakeClient({ session, isAdmin: { data: null, error: null } });
+    expect(await diagnoseSession()).toBe("unknown");
   });
 });
 

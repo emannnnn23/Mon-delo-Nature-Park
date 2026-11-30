@@ -8,14 +8,14 @@ import { MediaUploader } from "~/admin/components/MediaUploader";
 import { ReorderButtons } from "~/admin/components/ReorderButtons";
 import { useToast } from "~/admin/components/Toast";
 import { mediaPreviewUrl } from "~/admin/lib/mediaImage";
-import { applySwap, neighbour, sortRows } from "~/admin/lib/reorder";
+import { applyOrder, planMove, sortRows } from "~/admin/lib/reorder";
 import { Button } from "~/components/common/Button";
 import { useFormDraft } from "~/hooks/useFormDraft";
 import {
   deleteRow,
   insertRow,
   nextSortOrder,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { toFriendlyError } from "~/services/admin/errors";
@@ -158,11 +158,11 @@ export function AttractionPhotos({
     });
 
   const handleReorder = (image: ImageRow, direction: "up" | "down") => {
-    const other = neighbour(images, image, direction);
-    if (!other) return;
+    const changes = planMove(images, image, direction);
+    if (changes.length === 0) return;
     void run(async () => {
-      await swapOrder("attraction_images", image, other);
-      setImages((cur) => applySwap(cur, image, other));
+      await saveOrder("attraction_images", changes);
+      setImages((cur) => applyOrder(cur, changes));
     });
   };
 
@@ -202,7 +202,7 @@ export function AttractionPhotos({
           ref={messageRef}
           tabIndex={-1}
           role="alert"
-          className="mt-4 font-semibold text-red-700 focus:outline-none"
+          className="mt-4 font-semibold text-error focus:outline-none"
         >
           {message}
         </p>
@@ -274,7 +274,7 @@ export function AttractionPhotos({
                       aria-label={`Remove photo ${number}`}
                       disabled={busy}
                       onClick={() => setRemoving(image)}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-red-700 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-error px-4 py-2 text-sm font-semibold text-error hover:bg-error hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <Trash2 aria-hidden="true" className="size-4" />
                       Remove

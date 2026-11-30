@@ -1,6 +1,7 @@
 import { ArrowRight, Mail, MapPin, Phone } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import { Link } from "react-router";
+import { displayParkName } from "../../lib/siteName";
 import type { SiteSettings } from "../../types/content";
 import { Button } from "../common/Button";
 import { Logo } from "../common/Logo";
@@ -34,18 +35,25 @@ const linkClass =
 
 /** Green band closing every public page. Contact and social rows appear only when set. */
 export function SiteFooter({ settings, year }: SiteFooterProps) {
-  const { addressLine, phone, email, mapsListingUrl, socials } = settings;
-  const socialLinks = SOCIALS.filter(({ key }) => socials[key]);
+  const { addressLine, phone, email, mapsListingUrl } = settings;
+  const parkName = displayParkName(settings.parkName);
+  // The database keeps whatever was saved, so blank-looking values are
+  // treated as unset and the rest is trimmed before use.
+  const tagline = settings.tagline?.trim();
+  const socialLinks = SOCIALS.flatMap(({ key, ...rest }) => {
+    const url = settings.socials[key]?.trim();
+    return url ? [{ key, url, ...rest }] : [];
+  });
 
   return (
     <footer data-surface="dark" className="bg-forest-900 text-ivory-50">
       <div className="mx-auto max-w-7xl px-5 pt-14 pb-8 sm:px-8">
         <div className="grid gap-10 lg:grid-cols-[1.3fr_0.8fr_1.3fr] lg:gap-0">
           <div className="flex flex-col items-start gap-4 lg:items-center lg:px-8 lg:text-center">
-            <Logo tone="light" />
-            {settings.tagline ? (
+            <Logo tone="light" name={parkName} />
+            {tagline ? (
               <p className="font-serif text-lg text-ivory-50/90 italic">
-                {settings.tagline}
+                {tagline}
               </p>
             ) : null}
           </div>
@@ -54,7 +62,7 @@ export function SiteFooter({ settings, year }: SiteFooterProps) {
             aria-label="Footer"
             className="lg:border-l lg:border-ivory-50/15 lg:px-8"
           >
-            <ul className="flex flex-wrap gap-x-6 lg:flex-col">
+            <ul role="list" className="flex flex-wrap gap-x-6 lg:flex-col">
               {NAV_LINKS.map(({ to, label }) => (
                 <li key={to}>
                   <Link to={to} className={linkClass}>
@@ -108,11 +116,11 @@ export function SiteFooter({ settings, year }: SiteFooterProps) {
               </Button>
             ) : null}
             {socialLinks.length > 0 ? (
-              <ul className="mt-2 flex gap-2">
-                {socialLinks.map(({ key, label, Icon }) => (
+              <ul role="list" className="mt-2 flex gap-2">
+                {socialLinks.map(({ key, url, label, Icon }) => (
                   <li key={key}>
                     <a
-                      href={socials[key] as string}
+                      href={url}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={label}
@@ -128,7 +136,7 @@ export function SiteFooter({ settings, year }: SiteFooterProps) {
         </div>
 
         <p className="mt-10 border-t border-gold-500/40 pt-6 text-sm text-ivory-50/80">
-          © {year} Mondelos Nature Park. All rights reserved.
+          © {year} {parkName}. All rights reserved.
         </p>
       </div>
     </footer>

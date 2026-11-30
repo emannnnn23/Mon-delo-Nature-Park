@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
@@ -92,6 +99,64 @@ describe("FocalPointPicker", () => {
     expect(onChange).toHaveBeenCalledWith({ focalX: 75, focalY: 25 });
   });
 
+  it("has a Horizontal and a Vertical slider from 0 to 100 that match the point", () => {
+    render(
+      <FocalPointPicker
+        media={{ ...media, focal_x: 30, focal_y: 70 }}
+        onChange={() => {}}
+      />,
+    );
+    const horizontal = screen.getByRole("slider", { name: "Horizontal" });
+    const vertical = screen.getByRole("slider", { name: "Vertical" });
+    for (const slider of [horizontal, vertical]) {
+      expect(slider).toHaveAttribute("min", "0");
+      expect(slider).toHaveAttribute("max", "100");
+    }
+    expect(horizontal).toHaveValue("30");
+    expect(vertical).toHaveValue("70");
+    expect(horizontal).toHaveAttribute("aria-valuetext", "30% from the left");
+    expect(vertical).toHaveAttribute("aria-valuetext", "70% from the top");
+  });
+
+  it("changes one axis at a time from the sliders", () => {
+    const onChange = vi.fn();
+    render(
+      <FocalPointPicker
+        media={{ ...media, focal_x: 30, focal_y: 70 }}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.change(screen.getByRole("slider", { name: "Horizontal" }), {
+      target: { value: "80" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ focalX: 80, focalY: 70 });
+    fireEvent.change(screen.getByRole("slider", { name: "Vertical" }), {
+      target: { value: "10" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ focalX: 30, focalY: 10 });
+  });
+
+  it("keeps the sliders in step with a click or key press", async () => {
+    function Harness() {
+      const [point, setPoint] = useState({ focal_x: 50, focal_y: 50 });
+      return (
+        <FocalPointPicker
+          media={{ ...media, ...point }}
+          onChange={({ focalX, focalY }) =>
+            setPoint({ focal_x: focalX, focal_y: focalY })
+          }
+        />
+      );
+    }
+    render(<Harness />);
+    screen.getByRole("button", { name: /Focal point/ }).focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+    expect(screen.getByRole("slider", { name: "Horizontal" })).toHaveValue(
+      "55",
+    );
+    expect(screen.getByRole("slider", { name: "Vertical" })).toHaveValue("55");
+  });
+
   it("ignores a keyboard-activated click (it has no position)", () => {
     const onChange = vi.fn();
     render(<FocalPointPicker media={media} onChange={onChange} />);
@@ -100,6 +165,40 @@ describe("FocalPointPicker", () => {
       ({ left: 0, top: 0, width: 200, height: 100 }) as DOMRect;
     fireEvent.click(control, { clientX: 0, clientY: 0, detail: 0 });
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("MediaUploader cancelling", () => {
+  it("cancels the running upload and still reports the photos that finished when it goes away", async () => {
+    const first = row("one", "first photo");
+    let signalSeen: AbortSignal | undefined;
+    vi.mocked(uploadImage)
+      .mockResolvedValueOnce(first)
+      .mockImplementationOnce(
+        async (_f, _a, _p, _cb, signal) =>
+          new Promise((_resolve, reject) => {
+            signalSeen = signal;
+            signal?.addEventListener("abort", () =>
+              reject(new AdminError("CANCELLED", "The upload was cancelled.")),
+            );
+          }),
+      );
+    const onUploaded = vi.fn();
+    const { unmount } = render(
+      <MediaUploader purpose="gallery" multiple onUploaded={onUploaded} />,
+    );
+    await user().upload(screen.getByLabelText("Choose photos"), [
+      jpeg("a.jpg"),
+      jpeg("b.jpg"),
+    ]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Upload photos" }),
+    );
+    await waitFor(() => expect(signalSeen).toBeDefined());
+    expect(signalSeen?.aborted).toBe(false);
+    unmount();
+    expect(signalSeen?.aborted).toBe(true);
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith([first]));
   });
 });
 
@@ -123,6 +222,7 @@ describe("MediaUploader", () => {
       "blue lagoon view",
       "gallery",
       expect.any(Function),
+      expect.any(AbortSignal),
     );
     expect(onUploaded).toHaveBeenCalledWith([saved]);
     expect(await screen.findByText("1 photo uploaded.")).toBeInTheDocument();

@@ -3,6 +3,7 @@
     "src/**/*",
     "scripts/**/*.test.ts",
     "tests/**/*",
+    "e2e/**/*",
     "*.ts",
     ".react-router/types/**/*"
   ],

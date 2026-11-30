@@ -4,11 +4,11 @@ import { useSearchParams } from "react-router";
 
 import { CrudList } from "~/admin/components/CrudList";
 import { useToast } from "~/admin/components/Toast";
-import { applySwap, neighbour, sortRows } from "~/admin/lib/reorder";
+import { applyOrder, planMove, sortRows } from "~/admin/lib/reorder";
 import { Button } from "~/components/common/Button";
 import { SampleTag } from "~/components/common/SampleTag";
 import { MAX_FEATURED_ATTRACTIONS } from "~/lib/homeContent";
-import { deleteRow, setPublished, swapOrder } from "~/services/admin/crud";
+import { deleteRow, saveOrder, setPublished } from "~/services/admin/crud";
 import { toFriendlyError } from "~/services/admin/errors";
 import type { AttractionKind } from "~/types/content";
 import type { Row } from "~/types/db-helpers";
@@ -123,11 +123,11 @@ export function AttractionsListPage({ rows }: AttractionsListPageProps) {
     });
 
   const handleReorder = (item: AttractionRow, direction: "up" | "down") => {
-    const other = neighbour(shown, item, direction);
-    if (!other) return Promise.resolve();
+    const changes = planMove(shown, item, direction);
+    if (changes.length === 0) return Promise.resolve();
     return run(async () => {
-      await swapOrder("attractions", item, other);
-      setCurrent((cur) => applySwap(cur, item, other));
+      await saveOrder("attractions", changes);
+      setCurrent((cur) => applyOrder(cur, changes));
     });
   };
 
@@ -184,7 +184,7 @@ export function AttractionsListPage({ rows }: AttractionsListPageProps) {
               role="tab"
               id={`${uid}-tab-${t.kind}`}
               aria-selected={selected}
-              aria-controls={`${uid}-panel`}
+              aria-controls={`${uid}-panel-${t.kind}`}
               tabIndex={selected ? 0 : -1}
               onClick={() => selectTab(t.kind)}
               onKeyDown={(e) => handleTabKey(e, index)}
@@ -200,9 +200,19 @@ export function AttractionsListPage({ rows }: AttractionsListPageProps) {
         })}
       </div>
 
+      {/* Each tab controls its own panel; the one not selected stays empty. */}
+      {TABS.filter((t) => t.kind !== kind).map((t) => (
+        <div
+          key={t.kind}
+          role="tabpanel"
+          id={`${uid}-panel-${t.kind}`}
+          aria-labelledby={`${uid}-tab-${t.kind}`}
+          hidden
+        />
+      ))}
       <div
         role="tabpanel"
-        id={`${uid}-panel`}
+        id={`${uid}-panel-${kind}`}
         aria-labelledby={`${uid}-tab-${kind}`}
         className="mt-6"
       >
@@ -211,7 +221,7 @@ export function AttractionsListPage({ rows }: AttractionsListPageProps) {
             ref={messageRef}
             tabIndex={-1}
             role="alert"
-            className="mb-4 font-semibold text-red-700 focus:outline-none"
+            className="mb-4 font-semibold text-error focus:outline-none"
           >
             {message}
           </p>

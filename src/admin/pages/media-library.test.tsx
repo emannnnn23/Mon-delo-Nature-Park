@@ -7,6 +7,7 @@ import {
   deleteMedia,
   findMediaUsage,
   updateMedia,
+  uploadImage,
 } from "~/services/media";
 import type { MediaRow } from "~/types/db-helpers";
 
@@ -261,6 +262,70 @@ describe("MediaLibraryPage", () => {
     await openEditor("Viewing deck");
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  describe("closing the upload panel", () => {
+    // A photo that never finishes uploading, so the panel stays busy.
+    async function startUpload() {
+      vi.mocked(uploadImage).mockImplementation(
+        () => new Promise<MediaRow>(() => {}),
+      );
+      renderPage();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Upload photos" }),
+      );
+      await userEvent
+        .setup({ applyAccept: false })
+        .upload(
+          screen.getByLabelText("Choose photos"),
+          new File(["x"], "pool.jpg", { type: "image/jpeg" }),
+        );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Upload photos", hidden: false }),
+      );
+    }
+
+    it("closes straight away when nothing is uploading", async () => {
+      renderPage();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Upload photos" }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Close upload" }),
+      );
+      expect(screen.queryByLabelText("Choose photos")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("asks before closing while an upload is in progress, and stays open on Keep uploading", async () => {
+      await startUpload();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Close upload" }),
+      );
+      const dialog = screen.getByRole("dialog");
+      expect(dialog).toHaveTextContent(
+        "An upload is still in progress. Close anyway? The upload will be cancelled.",
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Keep uploading" }),
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Choose photos")).toBeInTheDocument();
+    });
+
+    it("closes the panel after Close anyway", async () => {
+      await startUpload();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Close upload" }),
+      );
+      await userEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Close anyway",
+        }),
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Choose photos")).not.toBeInTheDocument();
+    });
   });
 
   it("opens the uploader from the top button", async () => {

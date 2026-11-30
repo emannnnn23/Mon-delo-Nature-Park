@@ -1,4 +1,4 @@
-import { shortId, slugify, wordsFromFilename } from "./slug";
+import { shortId, slugOrEmpty, slugify, wordsFromFilename } from "./slug";
 
 describe("slugify", () => {
   it("lowercases, strips punctuation and collapses dashes", () => {
@@ -53,5 +53,18 @@ describe("wordsFromFilename", () => {
   it("returns an empty string when only an extension or symbols are left", () => {
     expect(wordsFromFilename(".jpg")).toBe("");
     expect(wordsFromFilename("___.png")).toBe("");
+  });
+});
+
+describe("slugOrEmpty", () => {
+  it("is empty when nothing usable is left, instead of a placeholder", () => {
+    expect(slugOrEmpty("★★★")).toBe("");
+    expect(slugOrEmpty("  - ")).toBe("");
+    expect(slugOrEmpty("")).toBe("");
+  });
+
+  it("matches slugify when there is something to use", () => {
+    expect(slugOrEmpty("Hilltop View Deck")).toBe("hilltop-view-deck");
+    expect(slugOrEmpty("Café ★ Deck", 8)).toBe("cafe-dec");
   });
 });

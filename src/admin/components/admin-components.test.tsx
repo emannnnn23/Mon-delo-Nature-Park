@@ -99,6 +99,35 @@ describe("PublishToggle", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the item and its state, and the state follows the switch", () => {
+    const { rerender } = render(
+      <PublishToggle
+        compact
+        label="Publish Garden Walk on website"
+        checked={false}
+        onChange={() => {}}
+      />,
+    );
+    expect(
+      screen.getByRole("switch", {
+        name: "Publish Garden Walk on website: Hidden",
+      }),
+    ).toBeInTheDocument();
+    rerender(
+      <PublishToggle
+        compact
+        label="Publish Garden Walk on website"
+        checked
+        onChange={() => {}}
+      />,
+    );
+    expect(
+      screen.getByRole("switch", {
+        name: "Publish Garden Walk on website: On website",
+      }),
+    ).toBeChecked();
+  });
+
   it("reflects the checked state", () => {
     render(<PublishToggle checked onChange={() => {}} />);
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
@@ -290,6 +319,23 @@ describe("ConfirmDialog", () => {
     const backdrop = container.querySelector("[aria-hidden='true']");
     await userEvent.click(backdrop as Element);
     expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("keeps its backdrop clickable (not inert) and cancels when it is clicked", async () => {
+    const onCancel = vi.fn();
+    render(<Harness onCancel={onCancel} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open it" }));
+    const dialog = screen.getByRole("dialog");
+    const backdrop = dialog.previousElementSibling as HTMLElement;
+    expect(backdrop).toHaveAttribute("aria-hidden", "true");
+    expect(backdrop.closest("[inert]")).toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: "Open it", hidden: true })
+        .closest("[inert]"),
+    ).not.toBeNull();
+    await userEvent.click(backdrop);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it("confirms with the confirm button", async () => {
@@ -576,6 +622,118 @@ describe("CrudList", () => {
       }),
     );
     expect(screen.getByText("Nothing here yet.")).toHaveFocus();
+  });
+
+  describe("focus after an action that finishes later", () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+    /** Like a page: busy while the action runs, the list changes when it ends. */
+    function Page({ fail = false }: { fail?: boolean }) {
+      const [list, setList] = useState(items);
+      const [busy, setBusy] = useState(false);
+      const [extra, setExtra] = useState(0);
+      async function run(action: () => void) {
+        setBusy(true);
+        try {
+          await wait(30);
+          if (fail) throw new Error("nope");
+          action();
+        } catch {
+          // the page would show a message
+        } finally {
+          setBusy(false);
+        }
+      }
+      return (
+        <MemoryRouter>
+          <button type="button" onClick={() => setExtra((n) => n + 1)}>
+            Refresh list {extra}
+          </button>
+          <CrudList
+            items={list}
+            render={render1}
+            emptyText="none"
+            busy={busy}
+            onReorder={(item, dir) =>
+              void run(() =>
+                setList((cur) => {
+                  const i = cur.findIndex((x) => x.id === item.id);
+                  const j = dir === "up" ? i - 1 : i + 1;
+                  const next = [...cur];
+                  [next[i], next[j]] = [next[j], next[i]];
+                  return next;
+                }),
+              )
+            }
+            onDelete={(item) =>
+              void run(() =>
+                setList((cur) => cur.filter((x) => x.id !== item.id)),
+              )
+            }
+          />
+          <button
+            type="button"
+            onClick={() => setList((cur) => [...cur].reverse())}
+          >
+            Reverse
+          </button>
+        </MemoryRouter>
+      );
+    }
+
+    it("puts focus back on the Move button once a slow move is saved", async () => {
+      render(<Page />);
+      screen.getByRole("button", { name: "Move Hilltop View up" }).focus();
+      await userEvent.keyboard("{Enter}");
+      const moved = await screen.findByRole("button", {
+        name: "Move Hilltop View up",
+      });
+      await vi.waitFor(() => {
+        expect(
+          screen.getAllByRole("row")[1].querySelector('[data-reorder="up"]'),
+        ).toHaveAttribute("aria-label", "Move Hilltop View up");
+        expect(
+          screen.getByRole("button", { name: "Move Hilltop View up" }),
+        ).toHaveFocus();
+      });
+      expect(moved).toBeInTheDocument();
+    });
+
+    it("moves focus to a neighbouring row once a slow delete is done", async () => {
+      render(<Page />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Delete Hilltop View" }),
+      );
+      await userEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Delete",
+        }),
+      );
+      await vi.waitFor(() => {
+        expect(screen.queryByText("Hilltop View")).not.toBeInTheDocument();
+        const row = screen.getByText("Beautiful Gardens").closest("tr");
+        expect(row?.contains(document.activeElement)).toBe(true);
+      });
+    });
+
+    it("does not pull focus later when the action failed and nothing changed", async () => {
+      render(<Page fail />);
+      screen.getByRole("button", { name: "Move Hilltop View up" }).focus();
+      await userEvent.keyboard("{Enter}");
+      // Wait for the failure to finish (the list is busy meanwhile).
+      await vi.waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Delete Hilltop View" }),
+        ).toBeEnabled(),
+      );
+      // The owner clicks on empty space, then the list changes for another reason.
+      (document.activeElement as HTMLElement | null)?.blur();
+      await userEvent.click(document.body);
+      act(() => {
+        screen.getByRole("button", { name: "Reverse" }).click();
+      });
+      expect(document.activeElement).toBe(document.body);
+    });
   });
 
   it("makes the item cell a row header", () => {

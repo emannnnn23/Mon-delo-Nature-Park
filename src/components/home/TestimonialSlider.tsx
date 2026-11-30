@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import type { Testimonial } from "../../types/content";
@@ -12,16 +12,20 @@ const arrowClass =
 
 /**
  * One review at a time with previous/next buttons and dots. Auto-advances
- * every 7s unless reduced motion is on or the slider is hovered or focused;
- * whenever it is not auto-advancing, changes are announced politely.
+ * every 7s unless reduced motion is on, the visitor pressed Pause, or the
+ * slider is hovered or focused; whenever it is not auto-advancing, changes
+ * are announced politely.
  */
 export function TestimonialSlider({ testimonials }: TestimonialSliderProps) {
   const reduced = usePrefersReducedMotion();
   const [index, setIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [paused, setPaused] = useState(false);
   const count = testimonials.length;
-  const autoAdvance = count > 1 && !reduced && !hovered && !focused;
+  // Under reduced motion nothing moves by itself, so there is nothing to pause.
+  const canAutoAdvance = count > 1 && !reduced;
+  const autoAdvance = canAutoAdvance && !paused && !hovered && !focused;
 
   useEffect(() => {
     if (!autoAdvance) return;
@@ -83,7 +87,7 @@ export function TestimonialSlider({ testimonials }: TestimonialSliderProps) {
       </div>
 
       {count > 1 ? (
-        <div className="mt-2 flex justify-center">
+        <div className="mt-2 flex items-center justify-center gap-3">
           {testimonials.map((t, i) => (
             <button
               key={t.id}
@@ -103,6 +107,20 @@ export function TestimonialSlider({ testimonials }: TestimonialSliderProps) {
               />
             </button>
           ))}
+          {canAutoAdvance ? (
+            <button
+              type="button"
+              onClick={() => setPaused((value) => !value)}
+              className="ml-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-ivory-50/40 px-4 text-sm font-medium text-ivory-50 transition-colors hover:border-gold-500 hover:text-gold-500"
+            >
+              {paused ? (
+                <Play aria-hidden="true" className="size-4" />
+              ) : (
+                <Pause aria-hidden="true" className="size-4" />
+              )}
+              {paused ? "Play" : "Pause"}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

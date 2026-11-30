@@ -5,13 +5,14 @@ import type { SettingsUpdate } from "~/types/db-helpers";
 
 /**
  * Contact and site settings. The rules mirror public.site_settings: the park
- * name and an address are required (the database has no upper length limit
- * for either, nor for the tagline, which is optional); links and social media are https addresses; the map
- * must be a Google Maps embed; the phone uses the contact form's pattern; the
- * email is a valid address of at most 254 characters; the rating is 0 to 5
- * with one decimal and the review count a whole number from 0. Everything
- * optional may be empty (it is stored as null, see `settingsColumns`). Lengths
- * count code points of the trimmed text, as Postgres does.
+ * name (at most 80 characters) and an address are required; the tagline is
+ * optional and at most 160 characters; links and social media are https
+ * addresses; the map must be a Google Maps embed; the phone uses the contact
+ * form's pattern; the email is a valid address of at most 254 characters; the
+ * rating is 0 to 5 with one decimal and the review count a whole number from
+ * 0. Everything optional may be empty (it is stored as null, see
+ * `settingsColumns`). Lengths count code points of the trimmed text, as
+ * Postgres does.
  *
  * The form keeps numbers as text so a half-typed value is not lost; numbers
  * are accepted too.
@@ -24,6 +25,10 @@ export const PHONE_PATTERN = /^[0-9 +()-]{0,30}$/;
 /** site_settings_email_check. */
 export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/i;
 
+/** site_settings_park_name_max_length. */
+const MAX_PARK_NAME_LENGTH = 80;
+/** site_settings_tagline_max_length. */
+const MAX_TAGLINE_LENGTH = 160;
 const MAX_EMAIL_LENGTH = 254;
 const MAX_INTEGER = 2_147_483_647;
 
@@ -63,8 +68,15 @@ export const settingsSchema = z
     const add = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
 
-    if ([...value.parkName].length === 0) {
+    const parkNameLength = [...value.parkName].length;
+    if (parkNameLength === 0) {
       add("parkName", "Please enter the park's name.");
+    } else if (parkNameLength > MAX_PARK_NAME_LENGTH) {
+      add("parkName", "Keep the park name to 80 characters or fewer.");
+    }
+
+    if ([...value.tagline].length > MAX_TAGLINE_LENGTH) {
+      add("tagline", "Keep the tagline to 160 characters or fewer.");
     }
 
     if ([...value.addressLine].length === 0) {

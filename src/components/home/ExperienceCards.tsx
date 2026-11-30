@@ -24,6 +24,7 @@ export function ExperienceCards({
         Experiences
       </h2>
       <ul
+        role="list"
         aria-label="Experiences"
         // Focusable so the phone scroll row (no links inside) can be scrolled by keyboard.
         tabIndex={isGrid ? undefined : 0}

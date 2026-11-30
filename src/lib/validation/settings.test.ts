@@ -36,9 +36,30 @@ describe("settingsSchema", () => {
     expect(ok({ parkName: "" })).toBe(false);
     expect(ok({ parkName: " \t\n " })).toBe(false);
     expect(messageFor({ parkName: "" }, "parkName")).toMatch(/park.*name/i);
-    expect(ok({ parkName: "Ñ".repeat(300) })).toBe(true);
     const parsed = parse({ parkName: "  Mondelos  " });
     expect(parsed.success && parsed.data.parkName).toBe("Mondelos");
+  });
+
+  it("limits the park name to 80 characters, counted as the database does", () => {
+    expect(ok({ parkName: "a".repeat(80) })).toBe(true);
+    // Code points, not UTF-16 units: 80 emoji are 160 units but 80 characters.
+    expect(ok({ parkName: "🌿".repeat(80) })).toBe(true);
+    expect(ok({ parkName: ` ${"Ñ".repeat(80)} ` })).toBe(true);
+    expect(ok({ parkName: "a".repeat(81) })).toBe(false);
+    expect(ok({ parkName: "🌿".repeat(81) })).toBe(false);
+    expect(messageFor({ parkName: "a".repeat(81) }, "parkName")).toBe(
+      "Keep the park name to 80 characters or fewer.",
+    );
+  });
+
+  it("limits the tagline to 160 characters, counted as the database does", () => {
+    expect(ok({ tagline: "a".repeat(160) })).toBe(true);
+    expect(ok({ tagline: "🌿".repeat(160) })).toBe(true);
+    expect(ok({ tagline: "a".repeat(161) })).toBe(false);
+    expect(ok({ tagline: "🌿".repeat(161) })).toBe(false);
+    expect(messageFor({ tagline: "a".repeat(161) }, "tagline")).toBe(
+      "Keep the tagline to 160 characters or fewer.",
+    );
   });
 
   it("makes the tagline optional and stores an empty one as null", () => {

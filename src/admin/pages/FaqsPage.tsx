@@ -5,7 +5,7 @@ import { CrudList } from "~/admin/components/CrudList";
 import { FaqDialog } from "~/admin/components/FaqDialog";
 import { useToast } from "~/admin/components/Toast";
 import { useUnsavedChanges } from "~/admin/hooks/useUnsavedChanges";
-import { applySwap, neighbour, sortRows } from "~/admin/lib/reorder";
+import { applyOrder, planMove, sortRows } from "~/admin/lib/reorder";
 import { Button } from "~/components/common/Button";
 import type { FaqInput } from "~/lib/validation/faq";
 import {
@@ -13,7 +13,7 @@ import {
   insertRow,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { toFriendlyError } from "~/services/admin/errors";
@@ -74,11 +74,11 @@ export function FaqsPage({ faqs: initial }: FaqsPageProps) {
     });
 
   const handleReorder = (item: FaqRow, direction: "up" | "down") => {
-    const other = neighbour(items, item, direction);
-    if (!other) return;
+    const changes = planMove(items, item, direction);
+    if (changes.length === 0) return;
     void run(async () => {
-      await swapOrder("faqs", item, other);
-      setItems((cur) => applySwap(cur, item, other));
+      await saveOrder("faqs", changes);
+      setItems((cur) => applyOrder(cur, changes));
     });
   };
 
@@ -143,7 +143,7 @@ export function FaqsPage({ faqs: initial }: FaqsPageProps) {
             ref={messageRef}
             tabIndex={-1}
             role="alert"
-            className="mb-4 font-semibold text-red-700 focus:outline-none"
+            className="mb-4 font-semibold text-error focus:outline-none"
           >
             {message}
           </p>

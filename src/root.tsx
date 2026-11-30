@@ -15,6 +15,7 @@ import "@fontsource/playfair-display/latin-700.css";
 import playfair700Latin from "@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff2?url";
 
 import { Logo } from "./components/common/Logo";
+import { SITE_NAME } from "./lib/siteName";
 import { RouteErrorContent } from "./pages/RouteErrorContent";
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -72,7 +73,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         <Link
           to="/"
           className="inline-flex min-h-11 items-center rounded-sm"
-          aria-label="Mondelos Nature Park home"
+          aria-label={`${SITE_NAME} home`}
         >
           <Logo />
         </Link>

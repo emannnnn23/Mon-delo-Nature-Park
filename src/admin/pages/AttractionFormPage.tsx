@@ -37,7 +37,7 @@ import {
 import { toFriendlyError } from "~/services/admin/errors";
 import type { AttractionIcon, AttractionKind } from "~/types/content";
 import type { MediaRow, Row } from "~/types/db-helpers";
-import { shortId, slugify } from "~/utils/slug";
+import { shortId, slugOrEmpty, slugify } from "~/utils/slug";
 
 type AttractionRow = Row<"attractions">;
 
@@ -80,7 +80,7 @@ export function attractionFormValues(
 
 /** A web address from a name, empty while there is no name yet. */
 function addressFor(name: string): string {
-  return name.trim() === "" ? "" : slugify(name, SLUG_MAX);
+  return slugOrEmpty(name, SLUG_MAX);
 }
 
 type AttractionFormPageProps = {
@@ -442,7 +442,7 @@ export function AttractionFormPage({
                   id={counterId}
                   className={`mt-1 text-sm ${
                     summaryCount > SUMMARY_MAX
-                      ? "font-semibold text-red-700"
+                      ? "font-semibold text-error"
                       : "text-ink-600"
                   }`}
                 >
@@ -533,7 +533,7 @@ export function AttractionFormPage({
             ref={messageRef}
             tabIndex={-1}
             role="alert"
-            className="font-semibold text-red-700 focus:outline-none"
+            className="font-semibold text-error focus:outline-none"
           >
             {message}
           </p>

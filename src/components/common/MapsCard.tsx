@@ -47,7 +47,11 @@ export function MapsCard({
         preserveAspectRatio="xMaxYMin slice"
         className="absolute inset-0 -z-10 h-full w-full"
       >
-        <g fill="none" stroke="#f8f5ec" strokeOpacity="0.09" strokeWidth="1.5">
+        <g
+          className="fill-none stroke-ivory-50"
+          strokeOpacity="0.09"
+          strokeWidth="1.5"
+        >
           {[60, 100, 140, 185, 235, 290, 350, 415].map((r, i) => (
             <ellipse
               key={r}
@@ -59,12 +63,17 @@ export function MapsCard({
             />
           ))}
         </g>
-        <circle cx="450" cy="110" r="46" fill="#d6aa55" fillOpacity="0.16" />
-        <circle cx="450" cy="110" r="28" fill="#d6aa55" />
+        <circle
+          cx="450"
+          cy="110"
+          r="46"
+          className="fill-gold-500"
+          fillOpacity="0.16"
+        />
+        <circle cx="450" cy="110" r="28" className="fill-gold-500" />
         <g
           transform="translate(432 92) scale(1.5)"
-          fill="none"
-          stroke="#262923"
+          className="fill-none stroke-ink-900"
           strokeWidth="1.6"
           strokeLinecap="round"
           strokeLinejoin="round"

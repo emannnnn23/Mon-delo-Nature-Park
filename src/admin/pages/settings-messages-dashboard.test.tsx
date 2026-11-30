@@ -99,6 +99,21 @@ function renderPage(page: React.ReactNode, entry = "/admin/page") {
 }
 
 describe("SettingsPage", () => {
+  it("puts focus on the field named in the address, so a dashboard link lands on it", async () => {
+    const Stub = createRoutesStub([
+      {
+        path: "/admin/settings",
+        Component: () => <SettingsPage settings={settings()} media={[]} />,
+      },
+    ]);
+    render(<Stub initialEntries={["/admin/settings#settings-openingHours"]} />);
+    expect(await screen.findByLabelText(/^Opening hours/)).toHaveFocus();
+    expect(screen.getByLabelText(/^Opening hours/)).toHaveAttribute(
+      "id",
+      "settings-openingHours",
+    );
+  });
+
   it("groups the fields and shows a single Save", () => {
     renderPage(<SettingsPage settings={settings()} media={[]} />);
     expect(
@@ -137,12 +152,12 @@ describe("SettingsPage", () => {
     expect(screen.getByLabelText(/^Tagline/)).toHaveValue("Rest easy.");
     expect(
       screen.getByText(
-        "Used for search engines and map labels. The name in the site header and page titles is part of the site design.",
+        "Shown in the site header, page titles, footer and search results. Up to 80 characters.",
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "A short line under the park name in the footer. Leave empty to show none.",
+        "A short line under the park name in the footer. Up to 160 characters. Leave empty to show none.",
       ),
     ).toBeInTheDocument();
   });
@@ -355,6 +370,66 @@ describe("MessagesPage", () => {
     expect(setMessageStatus).toHaveBeenCalledTimes(1);
   });
 
+  describe("reply by email", () => {
+    async function openMessage(extra: Partial<MessageRow>) {
+      renderPage(
+        <MessagesPage
+          messages={[message("1", { status: "read", ...extra })]}
+        />,
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: /Open message from/ }),
+      );
+      return within(await screen.findByRole("dialog")).getByRole("link", {
+        name: /Reply by email/,
+      });
+    }
+
+    it("links to the sender's own email with 'Re: subject', named for the sender", async () => {
+      const link = await openMessage({
+        full_name: "Maria Santos",
+        email: "maria@example.com",
+        subject: "Opening hours?",
+      });
+      expect(link).toHaveAttribute(
+        "href",
+        "mailto:maria@example.com?subject=Re%3A%20Opening%20hours%3F",
+      );
+      expect(link).toHaveAccessibleName("Reply by email to Maria Santos");
+      expect(link).toHaveTextContent("Reply by email");
+    });
+
+    it("encodes characters that would break the link", async () => {
+      const link = await openMessage({
+        email: "guest@example.com",
+        subject: "Rooms & rates #2 — café",
+      });
+      const href = link.getAttribute("href") ?? "";
+      expect(href.startsWith("mailto:guest@example.com?subject=")).toBe(true);
+      const query = new URLSearchParams(href.split("?")[1]);
+      expect(query.get("subject")).toBe("Re: Rooms & rates #2 — café");
+      expect([...query.keys()]).toEqual(["subject"]);
+    });
+
+    it("turns line breaks and runs of spaces in the subject into single spaces", async () => {
+      const link = await openMessage({
+        email: "guest@example.com",
+        subject: "  Hello\r\nBcc: x@y.com \t  again\n",
+      });
+      const href = link.getAttribute("href") ?? "";
+      expect(href).not.toMatch(/%0[AD]/i);
+      const query = new URLSearchParams(href.split("?")[1]);
+      expect(query.get("subject")).toBe("Re: Hello Bcc: x@y.com again");
+    });
+
+    it("cannot be turned into extra mail headers by an odd address", async () => {
+      const link = await openMessage({ email: "a@b.com?bcc=x@y.com" });
+      const href = link.getAttribute("href") ?? "";
+      expect(href.split("?")).toHaveLength(2);
+      expect(href).not.toContain("bcc=");
+    });
+  });
+
   it("does not change a message that is already read", async () => {
     renderPage(<MessagesPage messages={[message("1", { status: "read" })]} />);
     await userEvent.click(
@@ -510,7 +585,7 @@ describe("DashboardPage", () => {
     const list = screen.getByRole("list", { name: "Still missing" });
     expect(
       within(list).getByRole("link", { name: "Phone number" }),
-    ).toHaveAttribute("href", "/admin/settings");
+    ).toHaveAttribute("href", "/admin/settings#settings-phone");
     expect(
       within(list).getByRole("link", { name: "Guest reviews" }),
     ).toHaveAttribute("href", "/admin/testimonials");
@@ -519,6 +594,36 @@ describe("DashboardPage", () => {
         name: "7 sample items still to confirm",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("points each missing contact item at its own field", () => {
+    renderPage(
+      <DashboardPage
+        data={{
+          ...data,
+          missing: [
+            "Phone number",
+            "Email address",
+            "Opening hours",
+            "Social media links",
+            "Google Maps listing link",
+            "Park photos",
+          ],
+        }}
+      />,
+    );
+    const list = screen.getByRole("list", { name: "Still missing" });
+    const href = (name: string) =>
+      within(list).getByRole("link", { name }).getAttribute("href");
+    expect(href("Email address")).toBe("/admin/settings#settings-email");
+    expect(href("Opening hours")).toBe("/admin/settings#settings-openingHours");
+    expect(href("Social media links")).toBe(
+      "/admin/settings#settings-facebookUrl",
+    );
+    expect(href("Google Maps listing link")).toBe(
+      "/admin/settings#settings-mapsListingUrl",
+    );
+    expect(href("Park photos")).toBe("/admin/gallery");
   });
 
   it("says so when nothing is missing", () => {

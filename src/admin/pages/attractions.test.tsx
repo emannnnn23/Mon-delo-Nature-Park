@@ -9,7 +9,7 @@ import {
   markConfirmed,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { AdminError } from "~/services/admin/errors";
@@ -24,7 +24,7 @@ vi.mock("~/services/admin/crud", () => ({
   markConfirmed: vi.fn(),
   nextSortOrder: vi.fn(),
   setPublished: vi.fn(),
-  swapOrder: vi.fn(),
+  saveOrder: vi.fn(),
   updateRow: vi.fn(),
 }));
 
@@ -122,7 +122,7 @@ afterEach(() => {
     markConfirmed,
     nextSortOrder,
     setPublished,
-    swapOrder,
+    saveOrder,
     updateRow,
   ]) {
     vi.mocked(fn).mockReset();
@@ -179,6 +179,36 @@ describe("AttractionsListPage", () => {
     ).toHaveAttribute("href", "/admin/attractions/new?kind=experience");
   });
 
+  it("gives each tab its own panel and moves between tabs with the arrow keys", async () => {
+    renderList();
+    const attractions = screen.getByRole("tab", { name: "Attractions" });
+    const experiences = screen.getByRole("tab", { name: "Experiences" });
+    const first = attractions.getAttribute("aria-controls");
+    const second = experiences.getAttribute("aria-controls");
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(first).not.toBe(second);
+    // Both ids point at a real panel; only the selected one is shown.
+    const firstPanel = document.getElementById(first ?? "");
+    const secondPanel = document.getElementById(second ?? "");
+    expect(firstPanel).toHaveAttribute("role", "tabpanel");
+    expect(secondPanel).toHaveAttribute("role", "tabpanel");
+    expect(firstPanel).toBeVisible();
+    expect(secondPanel).not.toBeVisible();
+    expect(firstPanel).toHaveAttribute("aria-labelledby", attractions.id);
+    expect(attractions).toHaveAttribute("aria-selected", "true");
+    expect(experiences).toHaveAttribute("aria-selected", "false");
+
+    attractions.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(experiences).toHaveAttribute("aria-selected", "true");
+    expect(experiences).toHaveFocus();
+    expect(document.getElementById(second ?? "")).toBeVisible();
+    expect(document.getElementById(first ?? "")).not.toBeVisible();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(attractions).toHaveFocus();
+  });
+
   it("opens on the experiences tab for ?kind=experience", () => {
     renderList("/admin/attractions?kind=experience");
     expect(screen.getByRole("tab", { name: "Experiences" })).toHaveAttribute(
@@ -219,13 +249,16 @@ describe("AttractionsListPage", () => {
     );
   });
 
-  it("reorders through swapOrder with the full rows, within the tab", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+  it("reorders through saveOrder, within the tab", async () => {
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     renderList();
     await userEvent.click(
       screen.getByRole("button", { name: "Move Beautiful Gardens down" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith("attractions", rows[0], rows[1]);
+    expect(saveOrder).toHaveBeenCalledWith("attractions", [
+      { id: rows[0].id, sort_order: 2, was: 1 },
+      { id: rows[1].id, sort_order: 1, was: 2 },
+    ]);
     await waitFor(() => {
       const names = screen
         .getAllByRole("rowheader")
@@ -435,6 +468,16 @@ describe("AttractionFormPage", () => {
       await fill("Web address", "");
       await userEvent.type(screen.getByLabelText("Name"), " Trail");
       expect(screen.getByLabelText("Web address")).toHaveValue("falls-trail");
+    });
+
+    it("leaves the web address empty for a name made only of symbols and asks for one", async () => {
+      renderForm();
+      await userEvent.type(screen.getByLabelText("Name"), "★★★");
+      expect(screen.getByLabelText("Web address")).toHaveValue("");
+      await userEvent.type(screen.getByLabelText("Short summary"), "A view.");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(insertRow).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Web address")).toBeInvalid();
     });
 
     it("offers the attraction fields and none of the experience-only ones", () => {
@@ -771,17 +814,24 @@ describe("AttractionFormPage", () => {
         );
       });
 
-      it("reorders with swapOrder on the full rows", async () => {
-        vi.mocked(swapOrder).mockResolvedValue(undefined);
+      it("reorders with saveOrder", async () => {
+        vi.mocked(saveOrder).mockResolvedValue(undefined);
         renderForm({ row: saved, images: [first, second] });
         await userEvent.click(
           screen.getByRole("button", { name: "Move photo 1 down" }),
         );
-        expect(swapOrder).toHaveBeenCalledWith(
-          "attraction_images",
-          first,
-          second,
-        );
+        expect(saveOrder).toHaveBeenCalledWith("attraction_images", [
+          {
+            id: first.id,
+            sort_order: second.sort_order,
+            was: first.sort_order,
+          },
+          {
+            id: second.id,
+            sort_order: first.sort_order,
+            was: second.sort_order,
+          },
+        ]);
         await waitFor(() =>
           expect(
             screen.getByRole("button", { name: "Move photo 2 up" }),

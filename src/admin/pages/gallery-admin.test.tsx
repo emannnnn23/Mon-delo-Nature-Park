@@ -9,7 +9,7 @@ import {
   markConfirmed,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { AdminError } from "~/services/admin/errors";
@@ -23,7 +23,7 @@ vi.mock("~/services/admin/crud", () => ({
   markConfirmed: vi.fn(),
   nextSortOrder: vi.fn(),
   setPublished: vi.fn(),
-  swapOrder: vi.fn(),
+  saveOrder: vi.fn(),
   updateRow: vi.fn(),
 }));
 
@@ -123,7 +123,7 @@ afterEach(() => {
     markConfirmed,
     nextSortOrder,
     setPublished,
-    swapOrder,
+    saveOrder,
     updateRow,
   ]) {
     vi.mocked(fn).mockReset();
@@ -164,8 +164,14 @@ function renderGallery(
   return render(<Stub initialEntries={[props.entry ?? "/admin/gallery"]} />);
 }
 
+// The photos in grid order, told apart by their caption.
 const labels = () =>
-  screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"));
+  screen
+    .getAllByRole("textbox", { name: /^Caption for photo/ })
+    .map((input) => (input as HTMLInputElement).value);
+
+const tile = (id: string) =>
+  document.querySelector<HTMLElement>(`[data-tile-id="${id}"]`);
 
 describe("GalleryPage tabs", () => {
   it("opens on the photos tab and switches through ?tab=", async () => {
@@ -187,6 +193,20 @@ describe("GalleryPage tabs", () => {
     expect(screen.getByText("Waterfalls")).toBeInTheDocument();
     await userEvent.click(within(tabs).getByRole("tab", { name: "Photos" }));
     expect(screen.getByTestId("where")).not.toHaveTextContent("tab=");
+  });
+
+  it("gives each tab its own panel", () => {
+    renderGallery();
+    const ids = screen
+      .getAllByRole("tab")
+      .map((t) => t.getAttribute("aria-controls"));
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) {
+      expect(document.getElementById(id ?? "")).toHaveAttribute(
+        "role",
+        "tabpanel",
+      );
+    }
   });
 
   it("opens on the categories tab for ?tab=categories", () => {
@@ -229,10 +249,8 @@ describe("Photos tab: adding photos", () => {
       is_published: false,
       sort_order: 6,
     });
-    expect(
-      await screen.findByRole("group", { name: "Water over the rocks" }),
-    ).toBeInTheDocument();
     expect(await screen.findByText("2 photos added.")).toBeInTheDocument();
+    expect(screen.getAllByRole("group")).toHaveLength(2);
   });
 
   it("puts new photos in the category being viewed", async () => {
@@ -265,9 +283,7 @@ describe("Photos tab: adding photos", () => {
     expect(
       await screen.findByText("Can't reach the server."),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("group", { name: "Blue lagoon at sunrise" }),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole("group")).toHaveLength(1);
   });
 
   it("says how many were added and where the rest are when a later one fails", async () => {
@@ -297,12 +313,15 @@ describe("Photos tab: the grid", () => {
   });
   const c = image("c", { sort_order: 3, is_published: false, is_sample: true });
 
-  it("shows each photo as a labelled group named by caption or description", () => {
+  it("names each photo group by place and caption state, not by the picture's description", () => {
     renderGallery({ images: [a, b, c] });
     expect(
-      screen.getByRole("group", { name: "Morning mist" }),
+      screen.getByRole("group", { name: "Photo 1 of 3, has a caption" }),
     ).toBeInTheDocument();
-    const second = screen.getByRole("group", { name: "Water over the rocks" });
+    const second = screen.getByRole("group", {
+      name: "Photo 2 of 3, no caption yet",
+    });
+    expect(second.getAttribute("aria-label")).not.toMatch(/rocks|lagoon/i);
     expect(within(second).getByRole("img")).toHaveAttribute(
       "alt",
       "Water over the rocks",
@@ -379,7 +398,7 @@ describe("Photos tab: the grid", () => {
   });
 
   it("reorders with the full rows, left and right", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     renderGallery({ images: [a, b, c] });
     expect(
       screen.getByRole("button", { name: "Move photo 1 left" }),
@@ -387,14 +406,11 @@ describe("Photos tab: the grid", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Move photo 1 right" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith("gallery_images", a, b);
-    await waitFor(() =>
-      expect(labels()).toEqual([
-        "Water over the rocks",
-        "Morning mist",
-        "Blue lagoon at sunrise",
-      ]),
-    );
+    expect(saveOrder).toHaveBeenCalledWith("gallery_images", [
+      { id: "a", sort_order: 2, was: 1 },
+      { id: "b", sort_order: 1, was: 2 },
+    ]);
+    await waitFor(() => expect(labels()).toEqual(["", "Morning mist", ""]));
   });
 
   it("deletes only the gallery row, after asking", async () => {
@@ -411,11 +427,7 @@ describe("Photos tab: the grid", () => {
     );
     expect(deleteRow).toHaveBeenCalledTimes(1);
     expect(deleteRow).toHaveBeenCalledWith("gallery_images", "b");
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("group", { name: "Water over the rocks" }),
-      ).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(tile("b")).toBeNull());
   });
 
   it("marks a sample photo and confirms it", async () => {
@@ -567,6 +579,51 @@ describe("Photos tab: captions", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/admin/gallery");
   });
 
+  it("shows Unsaved in a polite status region that is always there", async () => {
+    renderGallery({ images: [a, b] });
+    const statuses = screen
+      .getAllByRole("status")
+      .filter((el) => el.closest("[data-tile-id]"));
+    expect(statuses).toHaveLength(2);
+    expect(statuses[0]).toBeEmptyDOMElement();
+    await userEvent.type(screen.getByLabelText("Caption for photo 1"), "!!");
+    // The same element keeps its place, so it is announced once.
+    expect(tile("a")?.querySelector('[role="status"]')).toBe(statuses[0]);
+    expect(statuses[0]).toHaveTextContent("Unsaved");
+    expect(
+      screen.getByRole("group", {
+        name: "Photo 1 of 2, caption changed, not saved",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("warns when the filter hides photos with unsaved captions, and shows all on request", async () => {
+    renderGallery({
+      images: [
+        image("x", { sort_order: 1, category_id: WATERFALLS, caption: "Mist" }),
+        image("y", { sort_order: 2, caption: "Loose" }),
+      ],
+    });
+    await userEvent.type(screen.getByLabelText("Caption for photo 2"), " end");
+    expect(screen.queryByText(/hidden by the filter/)).not.toBeInTheDocument();
+    await userEvent.selectOptions(
+      screen.getByLabelText("Show photos in"),
+      "Waterfalls",
+    );
+    expect(
+      screen.getByText(
+        "Some photos with unsaved caption changes are hidden by the filter.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show all photos" }),
+    );
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/admin\/gallery$/);
+    expect(screen.getAllByRole("group")).toHaveLength(2);
+    expect(screen.queryByText(/hidden by the filter/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Show photos in")).toHaveFocus();
+  });
+
   it("does not ask when nothing is unsaved", async () => {
     renderGallery({ images: [a] });
     await userEvent.click(screen.getByRole("link", { name: "Elsewhere" }));
@@ -640,7 +697,7 @@ describe("Photos tab: filter by category", () => {
   });
 
   it("numbers and reorders photos within the filtered view", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     const two = [
       image("a", { caption: "Mist", sort_order: 1, category_id: WATERFALLS }),
       image("b", { caption: "Ridge", sort_order: 2 }),
@@ -657,7 +714,45 @@ describe("Photos tab: filter by category", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Move photo 1 right" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith("gallery_images", two[0], two[2]);
+    expect(saveOrder).toHaveBeenCalledWith("gallery_images", [
+      { id: "a", sort_order: 3, was: 1 },
+      { id: "c", sort_order: 1, was: 3 },
+    ]);
+  });
+});
+
+describe("Photos tab: moving within a filter when photos share an order", () => {
+  it("renumbers every photo, so photos in other categories keep their order", async () => {
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
+    const tied = [
+      image("a", { caption: "A", sort_order: 0, category_id: WATERFALLS }),
+      image("b", { caption: "B", sort_order: 0, category_id: TRAILS }),
+      image("c", { caption: "C", sort_order: 0, category_id: WATERFALLS }),
+      image("d", { caption: "D", sort_order: 0, category_id: TRAILS }),
+      image("e", { caption: "E", sort_order: 0, category_id: WATERFALLS }),
+      image("f", { caption: "F", sort_order: 0, category_id: TRAILS }),
+    ];
+    renderGallery({
+      images: tied,
+      entry: `/admin/gallery?category=${WATERFALLS}`,
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Move photo 3 left" }),
+    );
+    const [, changes] = vi.mocked(saveOrder).mock.calls[0] as [
+      string,
+      { id: string; sort_order: number; was: number }[],
+    ];
+    const value = (id: string) =>
+      changes.find((c) => c.id === id)?.sort_order ?? 0;
+    // Global order after the move: a, b, e, d, c, f.
+    expect(["a", "b", "e", "d", "c", "f"].map(value)).toEqual([
+      10, 20, 30, 40, 50, 60,
+    ]);
+    // The Trails photos keep their order and f is still after every Waterfalls one.
+    expect(value("b")).toBeLessThan(value("d"));
+    expect(value("d")).toBeLessThan(value("f"));
+    expect(value("f")).toBeGreaterThan(value("c"));
   });
 });
 
@@ -689,12 +784,8 @@ describe("Photos tab: tile edge cases", () => {
     });
     const select = screen.getByLabelText("Category for photo 1");
     await userEvent.selectOptions(select, "Trails (hidden)");
-    await waitFor(() =>
-      expect(screen.queryByRole("group", { name: "Mist" })).toBeNull(),
-    );
-    await waitFor(() =>
-      expect(screen.getByRole("group", { name: "Cascade" })).toHaveFocus(),
-    );
+    await waitFor(() => expect(tile("a")).toBeNull());
+    await waitFor(() => expect(tile("c")).toHaveFocus());
   });
 
   it("moves focus to the filter when the last photo of the view is moved away", async () => {
@@ -754,7 +845,7 @@ describe("Categories tab", () => {
       ...categories[1],
       is_published: true,
     });
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     renderCategories();
     await userEvent.click(
       screen.getByRole("switch", { name: /^Publish Trails on website/ }),
@@ -767,11 +858,10 @@ describe("Categories tab", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Move Waterfalls down" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith(
-      "gallery_categories",
-      categories[0],
-      { ...categories[1], is_published: true },
-    );
+    expect(saveOrder).toHaveBeenCalledWith("gallery_categories", [
+      { id: categories[0].id, sort_order: 2, was: 1 },
+      { id: categories[1].id, sort_order: 1, was: 2 },
+    ]);
     await waitFor(() => {
       const names = screen
         .getAllByRole("rowheader")
@@ -827,6 +917,24 @@ describe("Categories tab", () => {
       await userEvent.type(address, "sunrise");
       await userEvent.type(within(dialog).getByLabelText("Name"), " Two");
       expect(address).toHaveValue("sunrise");
+    });
+
+    it("makes the web address from the name again once it is cleared", async () => {
+      renderCategories();
+      const dialog = await open();
+      await userEvent.type(
+        within(dialog).getByLabelText("Name"),
+        "Sunrise Views",
+      );
+      const address = within(dialog).getByLabelText("Web address");
+      await userEvent.clear(address);
+      await userEvent.type(address, "sunrise");
+      await userEvent.clear(address);
+      // Left empty, it is filled in when the owner leaves the field.
+      await userEvent.tab();
+      expect(address).toHaveValue("sunrise-views");
+      await userEvent.type(within(dialog).getByLabelText("Name"), " Two");
+      expect(address).toHaveValue("sunrise-views-two");
     });
 
     it("saves it unpublished, last in order", async () => {

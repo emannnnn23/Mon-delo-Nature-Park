@@ -247,7 +247,7 @@ export function SectionEditor({
         hidden={!open}
         className="border-t border-cream-100 px-5 py-6"
       >
-        {restored ? (
+        {restored && isDirty ? (
           <p role="status" className="mb-5 font-semibold text-earth-700">
             We restored your unsaved changes from this device. Save to keep
             them.
@@ -382,7 +382,7 @@ export function SectionEditor({
               ref={messageRef}
               tabIndex={-1}
               role="alert"
-              className="font-semibold text-red-700 focus:outline-none"
+              className="font-semibold text-error focus:outline-none"
             >
               {message}
             </p>

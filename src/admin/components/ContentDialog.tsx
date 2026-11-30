@@ -72,7 +72,7 @@ export function ContentDialog({
             ref={messageRef}
             tabIndex={-1}
             role="alert"
-            className="font-semibold text-red-700 focus:outline-none"
+            className="font-semibold text-error focus:outline-none"
           >
             {message}
           </p>

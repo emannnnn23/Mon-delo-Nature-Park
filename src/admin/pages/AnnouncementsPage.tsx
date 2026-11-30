@@ -26,6 +26,8 @@ type AnnouncementRow = Row<"announcements">;
 
 type AnnouncementsPageProps = { announcements: AnnouncementRow[] };
 
+const STATUS_REFRESH_MS = 60_000;
+
 const CHIP =
   "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold";
 
@@ -40,6 +42,7 @@ function when(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "Asia/Manila",
   });
 }
 
@@ -97,6 +100,13 @@ export function AnnouncementsPage({
   useEffect(() => {
     if (message) messageRef.current?.focus();
   }, [message]);
+
+  // Scheduled, Live and Ended turn over as time passes, so look again every
+  // minute rather than only when the list changes.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), STATUS_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   function change(update: (cur: AnnouncementRow[]) => AnnouncementRow[]) {
     setItems((cur) => sortAnnouncements(update(cur)));
@@ -185,7 +195,7 @@ export function AnnouncementsPage({
             ref={messageRef}
             tabIndex={-1}
             role="alert"
-            className="mb-4 font-semibold text-red-700 focus:outline-none"
+            className="mb-4 font-semibold text-error focus:outline-none"
           >
             {message}
           </p>

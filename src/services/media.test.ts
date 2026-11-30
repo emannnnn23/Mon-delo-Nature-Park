@@ -1,5 +1,6 @@
 import type { MediaRow } from "~/types/db-helpers";
 import { AdminError } from "~/services/admin/errors";
+import { diagnoseSession } from "~/services/auth";
 
 import {
   MediaInUseError,
@@ -37,6 +38,7 @@ const fake = vi.hoisted(() => {
       "delete",
       "eq",
       "order",
+      "range",
       "single",
     ]) {
       b[op] = (...args: unknown[]) => {
@@ -85,6 +87,8 @@ const fake = vi.hoisted(() => {
   return { state, client };
 });
 
+vi.mock("~/services/auth", () => ({ diagnoseSession: vi.fn() }));
+
 vi.mock("~/lib/supabase", () => ({
   getSupabase: () => (fake.state.configured ? fake.client : null),
 }));
@@ -102,6 +106,10 @@ const ok = (data: unknown): Result => ({ data, error: null });
 const fail = (code: string, message = "raw db message"): Result => ({
   data: null,
   error: { code, message, details: "raw details" },
+});
+const failNetwork = (): Result => ({
+  data: null,
+  error: { message: "TypeError: Failed to fetch", details: "", code: "" },
 });
 const queue = (table: string, ...results: Result[]) => {
   fake.state.results[table] = results;
@@ -278,6 +286,99 @@ describe("uploadImage", () => {
     expect(fake.state.removed).toEqual([fake.state.uploads.map((u) => u.path)]);
   });
 
+  describe("when the row insert fails", () => {
+    const checkCall = () =>
+      fake.state.calls.find((c) => c.table === "media" && c.op === "eq");
+
+    it("keeps the files and returns the row when it was in fact saved", async () => {
+      // The insert answered with a network error, but the row is there.
+      queue("media", fail("NETWORK"), ok([mediaRow()]));
+      const result = await uploadImage(jpeg(), "Blue lagoon", "gallery");
+      expect(result).toEqual(mediaRow());
+      expect(fake.state.removed).toEqual([]);
+      expect(checkCall()?.args[0]).toBe("storage_base_path");
+    });
+
+    it("keeps the files when it cannot tell whether the row was saved", async () => {
+      queue("media", fail("NETWORK"), fail("NETWORK"));
+      await expect(
+        uploadImage(jpeg(), "Blue lagoon", "gallery"),
+      ).rejects.toBeInstanceOf(AdminError);
+      expect(fake.state.removed).toEqual([]);
+    });
+
+    it("keeps the files when a dropped connection leaves no trace of the row", async () => {
+      // A fetch failure has no database code, and the lookup may simply be
+      // ahead of a save that is still landing: an orphan file is harmless,
+      // deleting a committed photo is not.
+      queue("media", failNetwork(), ok([]));
+      await expect(
+        uploadImage(jpeg(), "Blue lagoon", "gallery"),
+      ).rejects.toMatchObject({ code: "NETWORK" });
+      expect(fake.state.removed).toEqual([]);
+    });
+
+    it.each(["23514", "23505", "42501", "PGRST116"])(
+      "removes the files, without looking, when the database refuses the row (%s)",
+      async (code) => {
+        queue("media", fail(code));
+        await expect(
+          uploadImage(jpeg(), "Blue lagoon", "gallery"),
+        ).rejects.toBeInstanceOf(AdminError);
+        expect(fake.state.removed).toEqual([
+          fake.state.uploads.map((u) => u.path),
+        ]);
+        expect(checkCall()).toBeUndefined();
+      },
+    );
+
+    it("does not look for a row when a file upload failed first", async () => {
+      fake.state.uploadResults = [
+        { error: null },
+        { error: { message: "boom", statusCode: "500" } },
+      ];
+      await expect(
+        uploadImage(jpeg(), "Blue lagoon", "gallery"),
+      ).rejects.toBeInstanceOf(AdminError);
+      expect(checkCall()).toBeUndefined();
+      expect(fake.state.removed).toHaveLength(1);
+    });
+  });
+
+  describe("cancelling", () => {
+    it("stops between sizes, removes what was uploaded and saves no row", async () => {
+      const controller = new AbortController();
+      const attempt = uploadImage(
+        jpeg(),
+        "Blue lagoon",
+        "gallery",
+        (done) => {
+          if (done === 1) controller.abort();
+        },
+        controller.signal,
+      );
+      await expect(attempt).rejects.toMatchObject({ code: "CANCELLED" });
+      expect(fake.state.uploads).toHaveLength(1);
+      expect(fake.state.removed).toEqual([[fake.state.uploads[0].path]]);
+      expect(insertCall()).toBeUndefined();
+    });
+
+    it("does not start when already cancelled", async () => {
+      const controller = new AbortController();
+      controller.abort();
+      await expect(
+        uploadImage(
+          jpeg(),
+          "Blue lagoon",
+          "gallery",
+          undefined,
+          controller.signal,
+        ),
+      ).rejects.toMatchObject({ code: "CANCELLED" });
+      expect(fake.state.uploads).toHaveLength(0);
+    });
+  });
+
   it("re-encodes a too-large width once at lower quality", async () => {
     const big = new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], {
       type: "image/webp",
@@ -421,6 +522,7 @@ describe("updateMedia", () => {
   });
 
   it("treats an update that touched no row as an expired session", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("expired");
     queue("media", ok([]));
     await expect(updateMedia("m1", { focalX: 1 })).rejects.toMatchObject({
       code: "NO_ROWS",
@@ -429,21 +531,101 @@ describe("updateMedia", () => {
 });
 
 describe("listMedia", () => {
-  it("lists newest first", async () => {
+  const many = (count: number, from = 0) =>
+    Array.from({ length: count }, (_, i) => mediaRow({ id: `m${from + i}` }));
+  const ranges = () =>
+    fake.state.calls.filter((c) => c.op === "range").map((c) => c.args);
+
+  it("lists newest first, with a stable tie-break", async () => {
     const rows = [mediaRow()];
     queue("media", ok(rows));
     await expect(listMedia()).resolves.toEqual(rows);
-    expect(fake.state.calls.find((c) => c.op === "order")?.args).toEqual([
-      "created_at",
-      { ascending: false },
+    expect(
+      fake.state.calls
+        .filter((c) => c.op === "order")
+        .slice(0, 2)
+        .map((c) => c.args),
+    ).toEqual([["created_at", { ascending: false }], ["id"]]);
+  });
+
+  it("asks for an explicit first page and goes on until a page comes back empty", async () => {
+    queue("media", ok(many(3)), ok([]));
+    await listMedia();
+    // A short page is not the end: the server may cap pages below what was asked.
+    expect(ranges()).toEqual([
+      [0, 499],
+      [3, 502],
     ]);
   });
 
-  it("maps errors through the friendly layer", async () => {
+  it("follows a server that returns fewer rows per page than asked", async () => {
+    queue(
+      "media",
+      ok(many(100)),
+      ok(many(100, 100)),
+      ok(many(40, 200)),
+      ok([]),
+    );
+    const all = await listMedia();
+    expect(all).toHaveLength(240);
+    expect(ranges()).toEqual([
+      [0, 499],
+      [100, 599],
+      [200, 699],
+      [240, 739],
+    ]);
+  });
+
+  it("drops a photo that shows up twice, keeping the first", async () => {
+    const first = mediaRow({ id: "dup", alt_text: "first" });
+    const again = mediaRow({ id: "dup", alt_text: "again" });
+    queue("media", ok([first, mediaRow({ id: "other" })]), ok([again]), ok([]));
+    const all = await listMedia();
+    expect(all.map((r) => r.id)).toEqual(["dup", "other"]);
+    expect(all[0].alt_text).toBe("first");
+  });
+
+  it("keeps fetching pages so a library over the API row cap is never cut", async () => {
+    const first = many(500);
+    const second = many(500, 500);
+    const third = many(120, 1000);
+    queue("media", ok(first), ok(second), ok(third), ok([]));
+    const all = await listMedia();
+    expect(ranges()).toEqual([
+      [0, 499],
+      [500, 999],
+      [1000, 1499],
+      [1120, 1619],
+    ]);
+    expect(all).toHaveLength(1120);
+    expect(all.map((r) => r.id)).toEqual([
+      ...first.map((r) => r.id),
+      ...second.map((r) => r.id),
+      ...third.map((r) => r.id),
+    ]);
+  });
+
+  it("ends after an empty page when the count is an exact multiple of the page size", async () => {
+    queue("media", ok(many(500)), ok([]));
+    await expect(listMedia()).resolves.toHaveLength(500);
+    expect(ranges()).toEqual([
+      [0, 499],
+      [500, 999],
+    ]);
+  });
+
+  it("returns an empty list for an empty library", async () => {
+    queue("media", ok([]));
+    await expect(listMedia()).resolves.toEqual([]);
+  });
+
+  it("maps errors through the friendly layer, even on a later page", async () => {
     queue("media", fail("42501"));
     await expect(listMedia()).rejects.toMatchObject({
       friendly: expect.stringContaining("session has expired"),
     });
+    queue("media", ok(many(500)), fail("XX000"));
+    await expect(listMedia()).rejects.toBeInstanceOf(AdminError);
   });
 });
 
@@ -549,6 +731,7 @@ describe("deleteMedia", () => {
   });
 
   it("treats a delete that touched no row as an expired session", async () => {
+    vi.mocked(diagnoseSession).mockResolvedValue("expired");
     queue("media", ok([]));
     await expect(deleteMedia(mediaRow())).rejects.toMatchObject({
       code: "NO_ROWS",

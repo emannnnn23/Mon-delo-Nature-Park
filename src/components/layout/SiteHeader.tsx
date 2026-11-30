@@ -1,7 +1,8 @@
 import { ArrowRight, Menu } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, NavLink } from "react-router";
-import { useScrolled } from "../../hooks/useScrolled";
+import { useHeaderScroll } from "../../hooks/useHeaderScroll";
+import { displayParkName } from "../../lib/siteName";
 import { Button } from "../common/Button";
 import { Logo } from "../common/Logo";
 import { MobileMenu } from "./MobileMenu";
@@ -12,37 +13,53 @@ export { NAV_LINKS };
 type SiteHeaderProps = {
   /** True on pages that open with a full-bleed hero the header floats over. */
   overHero: boolean;
+  /** The park's name from Settings, for the logo and the home link. */
+  parkName: string;
 };
 
 /**
- * Sticky top bar. Over a hero it is transparent until the page scrolls;
- * everywhere else it is solid forest. The bar is 5rem tall: the hero page pulls
- * its content up by the same amount so the hero sits behind it.
+ * Top bar, 5rem tall. Everywhere but over a hero it is sticky and solid forest
+ * from the first paint. Over a hero it is transparent, pulled up by its own
+ * height so the hero sits behind it, and sticky only once the page is
+ * ready: until then (the pre-rendered markup and the hydration render, which
+ * must match) it is positioned in the flow and scrolls away with the hero. A
+ * sticky transparent bar would float over the ivory page below the hero with
+ * ivory text, and nothing could turn it solid before scripts run. It becomes
+ * sticky in the same render that knows whether the page is already scrolled
+ * (see `useHeaderScroll`), and without a fade the first time. After that it
+ * is transparent at the top and turns solid when the page scrolls.
  */
-export function SiteHeader({ overHero }: SiteHeaderProps) {
-  const scrolled = useScrolled(24);
+export function SiteHeader({
+  overHero,
+  parkName: parkNameSetting,
+}: SiteHeaderProps) {
+  const parkName = displayParkName(parkNameSetting);
+  const { ready, scrolled, animate } = useHeaderScroll(24);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const solid = !overHero || scrolled;
+  // Same footprint either way (in flow, 5rem tall, pulled up by the same
+  // amount), so becoming sticky moves nothing.
+  const position = !overHero || ready ? "sticky top-0" : "relative";
 
   return (
     <header
       data-surface="dark"
-      className={`sticky top-0 z-40 h-20 text-ivory-50 transition-colors duration-300 ${
+      className={`${position} z-40 h-20 text-ivory-50 ${animate ? "transition-colors duration-300" : ""} ${
         overHero ? "-mb-20" : ""
       } ${solid ? "bg-forest-900 shadow-[0_1px_0_0_rgb(248_245_236/0.08)]" : "bg-transparent"}`}
     >
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-6 px-5 sm:px-8 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link
           to="/"
-          aria-label="Mondelos Nature Park, home"
+          aria-label={`${parkName}, home`}
           className="inline-flex min-h-11 items-center justify-self-start rounded-sm"
         >
-          <Logo tone="light" />
+          <Logo tone="light" name={parkName} />
         </Link>
 
         <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-8">
+          <ul role="list" className="flex items-center gap-8">
             {NAV_LINKS.map(({ to, label }) => (
               <li key={to}>
                 <NavLink
@@ -86,6 +103,7 @@ export function SiteHeader({ overHero }: SiteHeaderProps) {
 
       {menuOpen ? (
         <MobileMenu
+          parkName={parkName}
           onClose={() => setMenuOpen(false)}
           returnFocusRef={menuButtonRef}
         />

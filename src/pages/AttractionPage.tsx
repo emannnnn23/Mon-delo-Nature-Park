@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../components/common/Button";
 import { Lightbox } from "../components/common/Lightbox";
+import { OpenPhotoHint } from "../components/common/OpenPhotoHint";
 import { ResponsiveImage } from "../components/common/ResponsiveImage";
 import { SampleTag } from "../components/common/SampleTag";
 import { HeroIllustration } from "../components/home/HeroIllustration";
@@ -76,6 +77,7 @@ export function AttractionPage({ attraction }: AttractionPageProps) {
                 More photos
               </h2>
               <ul
+                role="list"
                 aria-label="More photos"
                 className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
               >
@@ -90,8 +92,9 @@ export function AttractionPage({ attraction }: AttractionPageProps) {
                           event.currentTarget.focus();
                           setOpenIndex(index);
                         }}
-                        className="block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-lg ring-1 ring-earth-700/10"
+                        className="relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-lg ring-1 ring-earth-700/10"
                       >
+                        <OpenPhotoHint />
                         <ResponsiveImage
                           asset={image}
                           sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"

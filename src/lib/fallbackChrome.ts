@@ -1,5 +1,5 @@
 import type { SiteSettings } from "~/types/content";
-import { SITE_NAME } from "./meta";
+import { SITE_NAME } from "./siteName";
 
 /**
  * The chrome the public error boundary falls back to when the layout's own

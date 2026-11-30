@@ -18,13 +18,24 @@ import { loadEnv } from "vite";
 /** Local Supabase API, used when VITE_SUPABASE_URL is not set. */
 export const DEFAULT_SUPABASE_URL = "http://127.0.0.1:55321";
 
-/** The origin of a Supabase URL, without a trailing slash or path. */
+/**
+ * The origin of a Supabase URL, without a trailing slash or path. Anything
+ * that is not a parsable http(s) URL is an error: the value goes into the
+ * policy of every page, so it must never be emitted as written.
+ */
 function supabaseOrigin(supabaseUrl) {
+  let url;
   try {
-    return new URL(supabaseUrl).origin;
+    url = new URL(supabaseUrl);
   } catch {
-    return supabaseUrl.trim().replace(/\/+$/, "");
+    url = null;
   }
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
+    throw new Error(
+      `VITE_SUPABASE_URL must be an http or https URL such as https://<project>.supabase.co, but it is ${JSON.stringify(supabaseUrl)}.`,
+    );
+  }
+  return url.origin;
 }
 
 /** https becomes wss and http becomes ws (Supabase Realtime). */
@@ -108,6 +119,7 @@ function findHtmlFiles(dir, found = []) {
 
 /** Rewrites every .html file under `buildDir`; returns how many. */
 export function injectCspInDir(buildDir, supabaseUrl) {
+  supabaseOrigin(supabaseUrl); // fail before any page is rewritten
   const files = findHtmlFiles(buildDir);
   for (const file of files) {
     writeFileSync(file, injectCsp(readFileSync(file, "utf8"), supabaseUrl));
@@ -120,10 +132,15 @@ function main() {
   const env = loadEnv("production", process.cwd(), "VITE_");
   const supabaseUrl =
     process.argv[3] || env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const count = injectCspInDir(buildDir, supabaseUrl);
-  console.log(
-    `CSP: ${count} pages, connect-src ${supabaseOrigin(supabaseUrl)}`,
-  );
+  try {
+    const count = injectCspInDir(buildDir, supabaseUrl);
+    console.log(
+      `CSP: ${count} pages, connect-src ${supabaseOrigin(supabaseUrl)}`,
+    );
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();

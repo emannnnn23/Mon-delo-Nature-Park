@@ -27,6 +27,7 @@ npm run lint
 npm run format:check        # npm run format to fix
 npm test                    # Vitest, once
 npm run build               # static site into build/client
+npm run test:build          # checks the built site; run it after npm run build
 npm run test:db             # pgTAP, needs the local Supabase stack
 npm run db:types            # regenerate src/types/database.ts from the local DB
 npx supabase db reset && npx supabase test db   # rebuild local DB from migrations + seed, then test it
@@ -72,7 +73,7 @@ Always run `npx supabase …` from the repository root (or pass `--workdir <repo
 ## Verify before reporting done
 
 ```
-npm run typecheck && npm run lint && npm run format:check && npm test && npm run build
+npm run typecheck && npm run lint && npm run format:check && npm test && npm run build && npm run test:build
 ```
 
 For database changes also run `npx supabase db reset && npx supabase test db` and `npx supabase db lint --level warning`.

@@ -15,7 +15,7 @@ import {
   insertRow,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 } from "~/services/admin/crud";
 import { AdminError } from "~/services/admin/errors";
@@ -31,7 +31,7 @@ vi.mock("~/services/admin/crud", () => ({
   insertRow: vi.fn(),
   nextSortOrder: vi.fn(),
   setPublished: vi.fn(),
-  swapOrder: vi.fn(),
+  saveOrder: vi.fn(),
   updateRow: vi.fn(),
 }));
 
@@ -98,7 +98,7 @@ const mocks = [
   insertRow,
   nextSortOrder,
   setPublished,
-  swapOrder,
+  saveOrder,
   updateRow,
 ];
 
@@ -332,16 +332,15 @@ describe("TestimonialsPage", () => {
   });
 
   it("moves a testimonial down", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     renderPage(<TestimonialsPage testimonials={rows} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Move Guest 1 down" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith(
-      "testimonials",
-      expect.objectContaining({ id: "1" }),
-      expect.objectContaining({ id: "2" }),
-    );
+    expect(saveOrder).toHaveBeenCalledWith("testimonials", [
+      { id: "1", sort_order: 2, was: 1 },
+      { id: "2", sort_order: 1, was: 2 },
+    ]);
     await screen.findByRole("button", { name: "Move Guest 1 up" });
   });
 
@@ -427,6 +426,43 @@ describe("AnnouncementsPage", () => {
     expect(chipOf("Draft notice")).toHaveTextContent("Unpublished");
   });
 
+  describe("status chips over time", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("turns Scheduled into Live and Live into Ended without a reload", () => {
+      vi.useFakeTimers({ now: new Date("2030-01-01T00:00:00Z") });
+      const soon = announcement("5", {
+        title: "Opens soon",
+        starts_at: "2030-01-01T00:01:30Z",
+        ends_at: "2030-01-01T00:03:00Z",
+      });
+      renderPage(<AnnouncementsPage announcements={[soon]} />);
+      expect(chipOf("Opens soon")).toHaveTextContent("Scheduled");
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(chipOf("Opens soon")).toHaveTextContent("Scheduled");
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(chipOf("Opens soon")).toHaveTextContent("Live");
+      act(() => {
+        vi.advanceTimersByTime(120_000);
+      });
+      expect(chipOf("Opens soon")).toHaveTextContent("Ended");
+    });
+
+    it("stops the timer when the page goes away", () => {
+      vi.useFakeTimers({ now: new Date("2030-01-01T00:00:00Z") });
+      const { unmount } = renderPage(
+        <AnnouncementsPage announcements={[live]} />,
+      );
+      const before = vi.getTimerCount();
+      unmount();
+      expect(vi.getTimerCount()).toBeLessThan(before);
+    });
+  });
+
   it("lists the newest start first and offers no reordering", () => {
     renderPage(<AnnouncementsPage announcements={[ended, live, scheduled]} />);
     const titles = screen
@@ -440,16 +476,16 @@ describe("AnnouncementsPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("notes the time zone on the date fields", async () => {
+  it("says the date fields use Philippine time", async () => {
     renderPage(<AnnouncementsPage announcements={[]} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Add announcement" }),
     );
     expect(field("Starts")).toHaveAccessibleDescription(
-      "Times use this device's time zone.",
+      "Times are Philippine time (UTC+8).",
     );
     expect(field(/^Ends/)).toHaveAccessibleDescription(
-      /Times use this device's time zone\./,
+      /Times are Philippine time \(UTC\+8\)\./,
     );
   });
 
@@ -488,6 +524,42 @@ describe("AnnouncementsPage", () => {
         "Add both a link label and a link, or leave both empty.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("clears the paired link error when either link field changes", async () => {
+    renderPage(<AnnouncementsPage announcements={[]} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add announcement" }),
+    );
+    await userEvent.type(field("Title"), "Trail closed");
+    await userEvent.type(field(/^Link label/), "Read more");
+    await userEvent.click(
+      within(dialog()).getByRole("button", { name: "Save" }),
+    );
+    expect(field(/^Link(?! label)/)).toBeInvalid();
+    // Clearing the label settles the pair, so the link's message goes too.
+    await userEvent.clear(field(/^Link label/));
+    expect(field(/^Link(?! label)/)).not.toBeInvalid();
+  });
+
+  it("clears the end-date error when the start changes", async () => {
+    renderPage(<AnnouncementsPage announcements={[]} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add announcement" }),
+    );
+    await userEvent.type(field("Title"), "Trail closed");
+    fireEvent.change(field(/^Starts/), {
+      target: { value: "2030-05-02T10:00" },
+    });
+    fireEvent.change(field(/^Ends/), { target: { value: "2030-05-01T10:00" } });
+    await userEvent.click(
+      within(dialog()).getByRole("button", { name: "Save" }),
+    );
+    expect(field(/^Ends/)).toBeInvalid();
+    fireEvent.change(field(/^Starts/), {
+      target: { value: "2030-04-01T10:00" },
+    });
+    expect(field(/^Ends/)).not.toBeInvalid();
   });
 
   it("saves the times as ISO timestamps and starts switched off", async () => {
@@ -805,8 +877,41 @@ describe("FaqsPage", () => {
     expect(screen.getByText("Every day from 8 am.")).toBeInTheDocument();
   });
 
+  it("moves a question when three of them share the same order", async () => {
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
+    const tied = ["1", "2", "3"].map((id) => faq(id, { sort_order: 0 }));
+    renderPage(<FaqsPage faqs={tied} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Move Question 3? up" }),
+    );
+    expect(saveOrder).toHaveBeenCalledWith("faqs", [
+      { id: "1", sort_order: 10, was: 0 },
+      { id: "2", sort_order: 30, was: 0 },
+      { id: "3", sort_order: 20, was: 0 },
+    ]);
+    await vi.waitFor(() => {
+      const names = screen
+        .getAllByRole("rowheader")
+        .map((h) => h.textContent ?? "");
+      expect(names.map((n) => n.match(/Question (\d)\?/)?.[1])).toEqual([
+        "1",
+        "3",
+        "2",
+      ]);
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Move Question 1? down" }),
+    );
+    expect(saveOrder).toHaveBeenLastCalledWith("faqs", [
+      { id: "1", sort_order: 20, was: 10 },
+      { id: "3", sort_order: 10, was: 20 },
+    ]);
+  });
+
   it("moves, switches on and deletes", async () => {
-    vi.mocked(swapOrder).mockResolvedValue(undefined);
+    vi.mocked(saveOrder).mockResolvedValue(undefined);
     vi.mocked(setPublished).mockResolvedValue({
       ...rows[0],
       is_published: true,
@@ -817,11 +922,10 @@ describe("FaqsPage", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Move Question 2? up" }),
     );
-    expect(swapOrder).toHaveBeenCalledWith(
-      "faqs",
-      expect.objectContaining({ id: "2" }),
-      expect.objectContaining({ id: "1" }),
-    );
+    expect(saveOrder).toHaveBeenCalledWith("faqs", [
+      { id: "1", sort_order: 2, was: 1 },
+      { id: "2", sort_order: 1, was: 2 },
+    ]);
 
     await userEvent.click(
       screen.getByRole("switch", { name: /Publish Question 1\? on website/ }),

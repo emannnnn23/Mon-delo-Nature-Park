@@ -15,10 +15,12 @@ const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
 /**
  * Choose the part of a photo that must stay visible when the website crops it.
  * Click (or tap) the photo, or focus it and use the arrow keys (5% a step).
- * The marker shows the current point.
+ * Two sliders (Horizontal and Vertical, 0 to 100) do the same for keyboard
+ * and screen reader users. The marker shows the current point.
  */
 export function FocalPointPicker({ media, onChange }: FocalPointPickerProps) {
   const statusId = useId();
+  const sliderId = useId();
   const x = media.focal_x;
   const y = media.focal_y;
 
@@ -72,6 +74,46 @@ export function FocalPointPicker({ media, onChange }: FocalPointPickerProps) {
       <p id={statusId} aria-live="polite" className="mt-2 text-sm text-ink-600">
         Focal point: {x}% from the left, {y}% from the top.
       </p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label
+          htmlFor={`${sliderId}-x`}
+          className="flex flex-col gap-1 text-sm font-semibold text-ink-900"
+        >
+          Horizontal
+          <input
+            id={`${sliderId}-x`}
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={x}
+            aria-valuetext={`${x}% from the left`}
+            onChange={(e) =>
+              onChange({ focalX: clamp(Number(e.target.value)), focalY: y })
+            }
+            className="min-h-11 w-full accent-forest-900"
+          />
+        </label>
+        <label
+          htmlFor={`${sliderId}-y`}
+          className="flex flex-col gap-1 text-sm font-semibold text-ink-900"
+        >
+          Vertical
+          <input
+            id={`${sliderId}-y`}
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={y}
+            aria-valuetext={`${y}% from the top`}
+            onChange={(e) =>
+              onChange({ focalX: x, focalY: clamp(Number(e.target.value)) })
+            }
+            className="min-h-11 w-full accent-forest-900"
+          />
+        </label>
+      </div>
     </div>
   );
 }

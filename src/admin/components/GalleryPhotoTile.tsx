@@ -78,7 +78,14 @@ export function GalleryPhotoTile({
     onDirtyChange(image.id, dirty);
   }, [onDirtyChange, image.id, dirty]);
 
-  const name = saved.trim() || media?.alt_text || `Photo ${number}`;
+  // The picture already carries its own description, so the name only says
+  // where the tile is and what state its caption is in.
+  const captionState = dirty
+    ? "caption changed, not saved"
+    : saved.trim() !== ""
+      ? "has a caption"
+      : "no caption yet";
+  const name = `Photo ${number} of ${total}, ${captionState}`;
 
   async function handleSave(event: FormEvent) {
     event.preventDefault();
@@ -174,11 +181,14 @@ export function GalleryPhotoTile({
             >
               Save caption
             </Button>
-            {dirty ? (
-              <span className="text-sm font-semibold text-earth-700">
-                Unsaved
-              </span>
-            ) : null}
+            {/* Always in the page, so a screen reader says it once when it
+                appears and not again for every key pressed. */}
+            <span
+              role="status"
+              className="text-sm font-semibold text-earth-700"
+            >
+              {dirty ? "Unsaved" : ""}
+            </span>
           </div>
         </form>
 
@@ -237,7 +247,7 @@ export function GalleryPhotoTile({
             aria-label={`Delete photo ${number}`}
             disabled={busy}
             onClick={() => onDelete(image)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-red-700 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-error px-4 py-2 text-sm font-semibold text-error hover:bg-error hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Trash2 aria-hidden="true" className="size-4" />
             Delete

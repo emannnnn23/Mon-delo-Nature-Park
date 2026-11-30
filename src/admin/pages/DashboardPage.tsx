@@ -57,13 +57,32 @@ function recentTarget(item: RecentItem): { to: string; title: string } {
   }
 }
 
-/** The admin page where a missing item is fixed. */
+/**
+ * Where a missing item is fixed: the page, and for a contact detail the
+ * field itself (the settings page puts focus on the field named after #).
+ */
 function missingTarget(item: string): string {
-  if (item === "Guest reviews") return "/admin/testimonials";
-  if (item === "Park photos") return "/admin/gallery";
-  if (item.endsWith("sample items still to confirm"))
-    return "/admin/attractions";
-  return "/admin/settings";
+  const field = (id: string) => `/admin/settings#settings-${id}`;
+  switch (item) {
+    case "Phone number":
+      return field("phone");
+    case "Email address":
+      return field("email");
+    case "Opening hours":
+      return field("openingHours");
+    case "Social media links":
+      return field("facebookUrl");
+    case "Google Maps listing link":
+      return field("mapsListingUrl");
+    case "Guest reviews":
+      return "/admin/testimonials";
+    case "Park photos":
+      return "/admin/gallery";
+    default:
+      return item.endsWith("sample items still to confirm")
+        ? "/admin/attractions"
+        : "/admin/settings";
+  }
 }
 
 const TILE =

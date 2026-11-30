@@ -10,7 +10,7 @@ import {
 } from "~/lib/validation/gallery";
 import { toFriendlyError } from "~/services/admin/errors";
 import type { Row } from "~/types/db-helpers";
-import { slugify } from "~/utils/slug";
+import { slugOrEmpty } from "~/utils/slug";
 
 type CategoryRow = Row<"gallery_categories">;
 
@@ -29,7 +29,7 @@ type GalleryCategoryDialogProps = {
 
 /** A web address from a name, empty while there is no name yet. */
 function addressFor(name: string): string {
-  return name.trim() === "" ? "" : slugify(name, SLUG_MAX);
+  return slugOrEmpty(name, SLUG_MAX);
 }
 
 /**
@@ -80,12 +80,18 @@ export function GalleryCategoryDialog({
     setErrors((e) => ({ ...e, slug: undefined }));
   }
 
+  // Leaving the address empty brings back the one made from the name, so the
+  // owner is never left with a blank they did not mean to keep.
+  function restoreSlug() {
+    if (slug.trim() === "") setSlug(addressFor(name));
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setMessage(null);
     const parsed = galleryCategorySchema.safeParse({
       name,
-      slug,
+      slug: slug.trim() === "" ? addressFor(name) : slug,
       isPublished: category?.is_published ?? false,
     });
     if (!parsed.success) {
@@ -132,7 +138,7 @@ export function GalleryCategoryDialog({
             ref={messageRef}
             tabIndex={-1}
             role="alert"
-            className="font-semibold text-red-700 focus:outline-none"
+            className="font-semibold text-error focus:outline-none"
           >
             {message}
           </p>
@@ -155,6 +161,7 @@ export function GalleryCategoryDialog({
             type="text"
             value={slug}
             onChange={(e) => changeSlug(e.target.value)}
+            onBlur={restoreSlug}
             className={CONTROL_CLASS}
           />
         </FormField>

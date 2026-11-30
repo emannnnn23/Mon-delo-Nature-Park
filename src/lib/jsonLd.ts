@@ -30,9 +30,10 @@ export function touristAttractionJsonLd(
 ): JsonLd {
   const street = streetFrom(settings.addressLine);
   const description = clean(settings.shortDescription);
-  const sameAs = Object.values(settings.socials).filter(
-    (link): link is string => clean(link) !== null,
-  );
+  const sameAs = Object.values(settings.socials).flatMap((link) => {
+    const url = clean(link);
+    return url ? [url] : [];
+  });
 
   return {
     "@context": "https://schema.org",

@@ -11,7 +11,9 @@ import { ConfirmDialog } from "~/admin/components/ConfirmDialog";
 // Module state so the layout can ask "is any form dirty?" before signing out,
 // and can let its own confirmed sign-out through the guard.
 let dirtyForms = 0;
-let guardSuspended = false;
+// A count, not a flag: suspends can nest or overlap and each one must undo
+// only itself.
+let suspendedCount = 0;
 
 /** True while any form using `useUnsavedChanges` has unsaved edits. */
 export function hasUnsavedChanges(): boolean {
@@ -25,11 +27,11 @@ export function hasUnsavedChanges(): boolean {
 export async function withUnsavedGuardSuspended<T>(
   fn: () => Promise<T>,
 ): Promise<T> {
-  guardSuspended = true;
+  suspendedCount += 1;
   try {
     return await fn();
   } finally {
-    guardSuspended = false;
+    suspendedCount -= 1;
   }
 }
 
@@ -60,7 +62,7 @@ export function useUnsavedChanges(isDirty: boolean): {
   const shouldBlock = useCallback<BlockerFunction>(
     ({ currentLocation, nextLocation }) =>
       isDirty &&
-      !guardSuspended &&
+      suspendedCount === 0 &&
       currentLocation.pathname !== nextLocation.pathname,
     [isDirty],
   );

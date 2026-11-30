@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "../common/Button";
 import { LeafDecor } from "../common/LeafDecor";
 import { Lightbox } from "../common/Lightbox";
+import { OpenPhotoHint } from "../common/OpenPhotoHint";
 import { PlaceholderImage } from "../common/PlaceholderImage";
 import { ResponsiveImage } from "../common/ResponsiveImage";
 import { Reveal } from "../common/Reveal";
@@ -69,7 +70,7 @@ function Mosaic({ images }: { images: GalleryImage[] }) {
   const full = images.length >= MOSAIC_AREAS.length;
   return (
     <>
-      <ul className={full ? MOSAIC_GRID : "grid grid-cols-2 gap-3"}>
+      <ul role="list" className={full ? MOSAIC_GRID : "grid grid-cols-2 gap-3"}>
         {images.slice(0, MOSAIC_AREAS.length).map((item, i) => (
           <li
             key={item.id}
@@ -85,8 +86,9 @@ function Mosaic({ images }: { images: GalleryImage[] }) {
                 event.currentTarget.focus();
                 setOpenIndex(i);
               }}
-              className="block h-full w-full cursor-zoom-in overflow-hidden rounded-md"
+              className="relative block h-full w-full cursor-zoom-in overflow-hidden rounded-md"
             >
+              <OpenPhotoHint />
               <ResponsiveImage
                 asset={item.image}
                 sizes={

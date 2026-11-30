@@ -1,5 +1,5 @@
 import { ExternalLink, LogOut, Menu, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   NavLink,
   Outlet,
@@ -21,7 +21,8 @@ import {
   withUnsavedGuardSuspended,
 } from "../hooks/useUnsavedChanges";
 import { AdminListSkeleton } from "../components/AdminListSkeleton";
-import { isAdminListPath } from "../lib/listRoutes";
+import { focusPageHeading } from "../lib/focusPageHeading";
+import { showsListSkeleton } from "../lib/listRoutes";
 import { ADMIN_NAV } from "../nav";
 
 type AdminLayoutProps = {
@@ -101,12 +102,16 @@ type PhoneMenuProps = SidebarContentProps & { onClose: () => void };
 
 /** Dialog version of the sidebar, mounted only while open. */
 function PhoneMenu({ onClose, onNavigate, ...rest }: PhoneMenuProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useFocusTrap(panelRef, true, onClose, { initialFocusRef: closeRef });
+  useFocusTrap(panelRef, true, onClose, {
+    initialFocusRef: closeRef,
+    overlayRef,
+  });
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden">
+    <div ref={overlayRef} className="fixed inset-0 z-50 lg:hidden">
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-ink-900/60"
@@ -159,7 +164,15 @@ export function AdminLayout({ email }: AdminLayoutProps) {
   const navigation = useNavigation();
   const loadingList =
     navigation.state === "loading" &&
-    isAdminListPath(navigation.location.pathname);
+    showsListSkeleton(pathname, navigation.location.pathname);
+  // The skeleton replaces the page the owner was on, taking their focus with
+  // it. When the next page arrives, put focus on its heading rather than
+  // leaving it at the start of the document.
+  const wasLoadingList = useRef(false);
+  useEffect(() => {
+    if (wasLoadingList.current && !loadingList) focusPageHeading();
+    wasLoadingList.current = loadingList;
+  }, [loadingList]);
   // The menu is open only for the path it was opened on, so navigating (links,
   // back button) closes it without an effect.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
@@ -249,7 +262,7 @@ export function AdminLayout({ email }: AdminLayoutProps) {
         <main
           id="main"
           tabIndex={-1}
-          className="min-w-0 flex-1 px-5 py-8 focus:outline-none sm:px-8 lg:px-10 lg:py-10"
+          className="min-w-0 flex-1 px-5 py-8 focus:outline-none sm:px-8 lg:px-10 lg:py-10 [&_h1:focus]:outline-none"
         >
           {loadingList ? <AdminListSkeleton /> : <Outlet />}
         </main>

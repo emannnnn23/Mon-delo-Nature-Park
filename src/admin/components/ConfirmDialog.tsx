@@ -36,6 +36,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -44,7 +45,10 @@ export function ConfirmDialog({
   const cancel = () => {
     if (!busy) onCancel();
   };
-  useFocusTrap(panelRef, open, cancel, { initialFocusRef: cancelRef });
+  useFocusTrap(panelRef, open, cancel, {
+    initialFocusRef: cancelRef,
+    overlayRef,
+  });
 
   // Both buttons are disabled while busy, which would drop focus to the page
   // behind the dialog: park it on the panel instead.
@@ -55,7 +59,10 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-ink-900/60"
@@ -74,7 +81,7 @@ export function ConfirmDialog({
           {destructive ? (
             <TriangleAlert
               aria-hidden="true"
-              className="mt-1 size-5 shrink-0 text-red-700"
+              className="mt-1 size-5 shrink-0 text-error"
             />
           ) : null}
           <div>
@@ -105,7 +112,7 @@ export function ConfirmDialog({
             disabled={busy}
             className={`${BUTTON} ${
               destructive
-                ? "border-red-700 bg-red-700 text-white hover:brightness-110"
+                ? "border-error bg-error text-white hover:brightness-110"
                 : "border-gold-500 bg-gold-500 text-ink-900 hover:brightness-110"
             }`}
           >

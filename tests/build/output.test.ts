@@ -247,6 +247,18 @@ describe.skipIf(!built)("build output", () => {
     });
   });
 
+  it("loads module preloads at low priority, behind the stylesheet and the fonts", () => {
+    const html = read("index.html");
+    const preloads = html.match(/<link\b[^>]*rel="modulepreload"[^>]*>/g) ?? [];
+    expect(preloads.length).toBeGreaterThan(5);
+    for (const tag of preloads) expect(tag).toContain('fetchpriority="low"');
+    // The heading font and the hero photo keep their normal priority.
+    expect(html).toMatch(/<link rel="preload" href="[^"]+\.woff2" as="font"/);
+    expect(html).toMatch(
+      /<link rel="preload" as="image"[^>]*fetchPriority="high"/,
+    );
+  });
+
   describe("404.html", () => {
     const html = () => read("404.html");
 

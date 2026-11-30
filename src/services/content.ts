@@ -88,7 +88,10 @@ const rows = async <T>(query: PromiseLike<Reply>, what: string) =>
 const COVER = "cover:media!attractions_cover_media_id_fkey(*)";
 const ATTRACTION_IMAGES =
   "images:attraction_images(id, caption, sort_order, created_at, image:media!attraction_images_media_id_fkey(*))";
+// Detail pages show every photo; the cards in the lists only ever show the
+// cover, so lists skip the photo embed (it grows with each added photo).
 const ATTRACTION_SELECT = `*, ${COVER}, ${ATTRACTION_IMAGES}`;
+const ATTRACTION_LIST_SELECT = `*, ${COVER}`;
 const SECTION_SELECT = "*, image:media!page_sections_media_id_fkey(*)";
 const SETTINGS_SELECT =
   "*, default_og:media!site_settings_default_og_media_id_fkey(*)";
@@ -163,9 +166,8 @@ async function fetchSections(
 type AttractionQuery = ReturnType<typeof baseAttractions>;
 
 /**
- * Published attractions of one kind (or both). A published parent is what
- * exposes its photos: they are embedded under it, so a draft attraction's
- * images are never selected.
+ * Published attractions of one kind (or both), for the list views: the cover
+ * only, so `images` is always empty. `getAttractionBySlug` loads the photos.
  */
 async function fetchAttractions(
   client: Client,
@@ -185,11 +187,9 @@ function baseAttractions(client: Client) {
   return ordered(
     client
       .from("attractions")
-      .select(ATTRACTION_SELECT)
+      .select(ATTRACTION_LIST_SELECT)
       .eq("is_published", true),
-  )
-    .order("sort_order", { referencedTable: "attraction_images" })
-    .order("created_at", { referencedTable: "attraction_images" });
+  );
 }
 
 async function fetchGalleryImages(

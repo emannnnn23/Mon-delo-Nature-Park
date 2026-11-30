@@ -4,12 +4,36 @@ import { join } from "node:path";
 // vercel.json is read as a file, so unlike tests/build this needs no build and
 // runs in the plain unit-test job.
 type Header = { key: string; value: string };
-const { headers, rewrites } = JSON.parse(
+const config = JSON.parse(
   readFileSync(join(process.cwd(), "vercel.json"), "utf8"),
 ) as {
+  framework: string | null;
+  buildCommand: string;
+  outputDirectory: string;
+  cleanUrls: boolean;
+  trailingSlash: boolean;
   headers: { source: string; headers: Header[] }[];
   rewrites: { source: string; destination: string }[];
 };
+const { headers, rewrites } = config;
+
+describe("vercel.json static build", () => {
+  // Vercel's "React Router" framework preset adds its own catch-all route that
+  // overrides the rewrites below, so the preset must never apply.
+  it("turns the framework preset off", () => {
+    expect(config.framework).toBeNull();
+  });
+
+  it("builds with npm run build and serves build/client", () => {
+    expect(config.buildCommand).toBe("npm run build");
+    expect(config.outputDirectory).toBe("build/client");
+  });
+
+  it("keeps clean URLs without trailing slashes", () => {
+    expect(config.cleanUrls).toBe(true);
+    expect(config.trailingSlash).toBe(false);
+  });
+});
 
 describe("vercel.json rewrites", () => {
   it("sends only the admin and attraction pages to the SPA fallback", () => {

@@ -3,7 +3,8 @@ import type { CSSProperties } from "react";
 import { Button } from "../common/Button";
 import { ResponsiveImage } from "../common/ResponsiveImage";
 import { HERO_DEFAULT_IMAGE } from "../../content/heroDefault";
-import type { PageSection } from "../../types/content";
+import type { MediaAsset, PageSection } from "../../types/content";
+import { coverSizes } from "../../utils/imageVariants";
 
 type HeroProps = { section: PageSection | null };
 
@@ -14,6 +15,14 @@ function splitHeading(heading: string): [string, string | null] {
   const at = heading.indexOf(" in ");
   if (at <= 0) return [heading, null];
   return [heading.slice(0, at), heading.slice(at + 1)];
+}
+
+/**
+ * The hero is 100svh (at least 560px) on phones and 88vh from `lg`, and the
+ * photo covers it, so a wide photo renders far wider than the screen.
+ */
+function heroSizes(image: Pick<MediaAsset, "width" | "height">): string {
+  return `(min-width: 1024px) ${coverSizes(image, { vh: 88, minPx: 560 })}, ${coverSizes(image, { vh: 100, unit: "svh", minPx: 560 })}`;
 }
 
 /** Staggered entrance; CSS drops it entirely under reduced motion. */
@@ -50,7 +59,7 @@ export function Hero({ section }: HeroProps) {
       className="relative isolate flex h-[100svh] min-h-[560px] flex-col overflow-hidden bg-forest-900 text-ivory-50 lg:h-[88vh]"
     >
       <div className="absolute inset-0 -z-10">
-        <ResponsiveImage asset={image} sizes="100vw" priority />
+        <ResponsiveImage asset={image} sizes={heroSizes(image)} priority />
         {/* Scrim: top for the header, left and bottom for the copy. */}
         <div
           aria-hidden="true"

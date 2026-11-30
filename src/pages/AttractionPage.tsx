@@ -7,6 +7,7 @@ import { ResponsiveImage } from "../components/common/ResponsiveImage";
 import { SampleTag } from "../components/common/SampleTag";
 import { HeroIllustration } from "../components/home/HeroIllustration";
 import type { Attraction } from "../types/content";
+import { coverSizes } from "../utils/imageVariants";
 import { splitParagraphs } from "../utils/text";
 
 export type AttractionPageProps = { attraction: Attraction };
@@ -29,7 +30,11 @@ export function AttractionPage({ attraction }: AttractionPageProps) {
       >
         <div className="absolute inset-0 -z-10">
           {attraction.cover ? (
-            <ResponsiveImage asset={attraction.cover} sizes="100vw" priority />
+            <ResponsiveImage
+              asset={attraction.cover}
+              sizes={coverSizes(attraction.cover, { vh: 60 })}
+              priority
+            />
           ) : (
             <HeroIllustration />
           )}

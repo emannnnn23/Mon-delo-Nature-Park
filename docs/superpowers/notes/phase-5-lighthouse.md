@@ -4,7 +4,7 @@ Every number on this page is **local (placeholder build)**: `npm run build` with
 
 - Date: 2026-12-01
 - Lighthouse 13.6.0 (`npx lighthouse@13.6.0`, released 2026-10-27), Chrome 152.0.7977.82 (headless, `--no-sandbox`)
-- Command, once per page: `npx lighthouse@13.6.0 <url> --preset=perf --form-factor=mobile --output=json --quiet` (Lighthouse's default simulated mobile throttling)
+- Command, once per page: `npx lighthouse@13.6.0 <url> --preset=perf --form-factor=mobile --output=json --quiet --chrome-flags="--headless=new --no-sandbox"` (Lighthouse's default simulated mobile throttling)
 - Targets: LCP < 2.5 s, CLS < 0.1, Performance >= 90
 
 ## Why two columns
@@ -39,7 +39,7 @@ Speed Index after (compressed): 2.7 s, 2.1 s, 2.1 s. CLS 0 everywhere. `/visit` 
 
 - **CLS < 0.1: pass** on every page and every run (0).
 - **LCP < 2.5 s: pass on the compressed measurement** (2.2, 2.1, 2.0 s). Failed before the fix on `/` (2.9 s) and borderline on `/gallery` and `/discover`. **Not met on the uncompressed server** (3.0 to 3.4 s), which is a bandwidth artefact of that server, to be settled by Task 5. `/visit` (2.8 s) does not meet it locally either.
-- **Performance >= 90: not met on `/` (83) or `/gallery` (88)**; met only on `/discover` (92) in the compressed run, and on none uncompressed. The remaining loss is Total Blocking Time (home 520 ms, gallery 380 ms), not paint: hydration of the page plus style and layout work, multiplied by Lighthouse's 4x CPU slowdown. Finishing the first paint earlier moves more of that work inside the FCP-to-interactive window that TBT counts, which is why TBT rose while LCP fell. A faster first paint is the better trade, but it is not a pass on the score target.
+- **Performance >= 90: not met on `/` (83) or `/gallery` (88)**; met only on `/discover` (92) in the compressed run, and on none uncompressed. The remaining loss is Total Blocking Time (home 520 ms, gallery 380 ms), not paint: hydration of the page plus style and layout work, multiplied by Lighthouse's 4x CPU slowdown. TBT rose in these single runs; this is within the observed run-to-run noise (baseline `/` scored 83, 72 and 86) or an effect of the earlier first paint, which puts more of that work inside the FCP-to-interactive window that TBT counts. The score drops on `/` (87 to 83) and `/gallery` (93 to 88) in the compressed runs are within that noise, so they are not evidence of a regression; equally, the first-paint gain is the only change that is clearly outside it. None of this is a pass on the score target.
 
 ## What was changed
 

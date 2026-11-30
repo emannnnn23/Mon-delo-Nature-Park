@@ -185,6 +185,54 @@ describe("SiteHeader before the page is ready", () => {
     vi.unstubAllGlobals();
   });
 
+  it("never commits a sticky transparent bar when hydrating an already scrolled page, and the first switch does not fade", async () => {
+    const html = renderToString(header(true));
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.append(container);
+    vi.stubGlobal("scrollY", 300);
+    // Every class value the header had, in order: the old value of each
+    // mutation, then the final one.
+    const bar = container.querySelector("header") as HTMLElement;
+    const seen: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) seen.push(record.oldValue ?? "");
+    });
+    observer.observe(bar, {
+      attributes: true,
+      attributeFilter: ["class"],
+      attributeOldValue: true,
+    });
+    let root!: Root;
+    await act(async () => {
+      root = hydrateRoot(container, header(true));
+    });
+    observer
+      .takeRecords()
+      .forEach((record) => seen.push(record.oldValue ?? ""));
+    seen.push(bar.className);
+
+    const states = seen.map((value) => value.split(/\s+/));
+    for (const classes of states) {
+      expect(
+        classes.includes("sticky") && classes.includes("bg-transparent"),
+        classes.join(" "),
+      ).toBe(false);
+    }
+    // The first state that is sticky is already solid and has no fade.
+    const firstSticky = states.find((classes) => classes.includes("sticky"));
+    expect(firstSticky).toBeDefined();
+    expect(firstSticky).toContain("bg-forest-900");
+    expect(firstSticky).not.toContain("transition-colors");
+    // Later colour changes do fade.
+    await waitFor(() => expect(bar).toHaveClass("transition-colors"));
+
+    observer.disconnect();
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
   it("stays transparent at the top and turns solid once scrolled, once it is ready", () => {
     inRouter(<SiteHeader overHero parkName={PARK} />);
     const bar = screen.getByRole("banner");

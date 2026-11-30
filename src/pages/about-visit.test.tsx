@@ -62,7 +62,6 @@ describe("routes", () => {
     await expect(visitRoute.loader()).resolves.toEqual({
       sections: placeholders.sections.visit,
       faqs: placeholders.faqs,
-      settings: placeholders.settings,
     });
   });
 });

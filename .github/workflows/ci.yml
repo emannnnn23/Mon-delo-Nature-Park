@@ -124,3 +124,66 @@ jobs:
         run: supabase db start
       - name: Lint database (warnings fail the check)
         run: supabase db lint --level warning --fail-on warning
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The local stack's database (supabase/config.toml, port 55322) and its
+      # default, non-secret password.
+      PGHOST: 127.0.0.1
+      PGPORT: "55322"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+      # `supabase start` (not `supabase db start`, which has no API gateway)
+      # applies the migrations and supabase/seed.sql, and serves the REST and
+      # Auth APIs the site and the admin login talk to.
+      - name: Start local Supabase
+        run: supabase start
+      - name: Check the seed and add the test photo
+        run: |
+          count=$(psql -tA -c "select count(*) from public.attractions where kind = 'experience' and is_published and is_sample")
+          if [ "$count" != "4" ]; then
+            echo "Expected 4 sample experiences from supabase/seed.sql, found $count" >&2
+            exit 1
+          fi
+          psql -v ON_ERROR_STOP=1 -f e2e/seed.sql
+      # The local keys are not secrets, but they are still kept out of the log.
+      - name: Read the local API URL and anon key
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          url=$(grep '^API_URL=' "$RUNNER_TEMP/supabase.env" | cut -d= -f2- | tr -d '"')
+          key=$(grep '^ANON_KEY=' "$RUNNER_TEMP/supabase.env" | cut -d= -f2- | tr -d '"')
+          rm "$RUNNER_TEMP/supabase.env"
+          if [ -z "$url" ] || [ -z "$key" ]; then
+            echo "supabase status did not print API_URL and ANON_KEY" >&2
+            exit 1
+          fi
+          echo "::add-mask::$key"
+          echo "VITE_SUPABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_ANON_KEY=$key" >> "$GITHUB_ENV"
+      # Built against the local stack, so the pre-rendered pages hold the seeded
+      # content and the browser refreshes it from the same stack.
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

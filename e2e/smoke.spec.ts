@@ -139,11 +139,17 @@ test.describe("visit: contact form", () => {
     const status = page.getByRole("status");
 
     async function submit(n: number) {
-      await page.getByLabel("Full name").fill("Playwright Tester");
-      await page.getByLabel("Email").fill(email);
-      await page.getByLabel("Subject").fill(`Smoke test ${n}`);
       await page
-        .getByLabel("Message")
+        .getByRole("textbox", { name: "Full name", exact: true })
+        .fill("Playwright Tester");
+      await page
+        .getByRole("textbox", { name: "Email", exact: true })
+        .fill(email);
+      await page
+        .getByRole("textbox", { name: "Subject", exact: true })
+        .fill(`Smoke test ${n}`);
+      await page
+        .getByRole("textbox", { name: "Message", exact: true })
         .fill(`This is smoke test message number ${n}.`);
       await send.click();
     }
@@ -172,8 +178,10 @@ test.describe("admin", () => {
 
   test("wrong credentials show an error", async ({ page }) => {
     await page.goto("/admin/login");
-    await page.getByLabel("Email").fill("nobody@example.com");
-    await page.getByLabel("Password").fill("not-the-password");
+    await page
+      .getByRole("textbox", { name: "Email", exact: true })
+      .fill("nobody@example.com");
+    await page.getByLabel("Password", { exact: true }).fill("not-the-password");
     await page.getByRole("button", { name: "Sign in" }).click();
 
     // The password is checked by the local Supabase Auth API.

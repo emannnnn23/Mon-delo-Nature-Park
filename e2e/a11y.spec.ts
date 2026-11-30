@@ -26,7 +26,20 @@ async function firstAttractionPath(page: Page): Promise<string> {
   return href as string;
 }
 
+// In CI the content the build was made from is seeded, so a test that needs a
+// piece of it (a review, a photo) must fail when it is missing instead of
+// skipping. Locally the build may use placeholder content, so it skips.
+const IN_CI = Boolean(process.env.CI);
+
+// Waits until React has taken over the page (hydrated nodes carry a
+// `__reactFiber$...` key) and the network is quiet, so a scan sees the page a
+// visitor uses and not the markup before scripts ran.
 async function settled(page: Page) {
+  await page.waitForFunction(() =>
+    Array.from(document.body.querySelectorAll("*")).some((el) =>
+      Object.keys(el).some((key) => key.startsWith("__reactFiber")),
+    ),
+  );
   await page.waitForLoadState("networkidle");
 }
 
@@ -82,6 +95,13 @@ test.describe("axe scan and landmarks: admin login", () => {
   }) => {
     await page.goto("/admin/login");
     await settled(page);
+    // The page shows a spinner while it checks for a session; scan the form
+    // (or, with no Supabase configured, its explanation), not the spinner.
+    await expect(
+      page
+        .getByRole("textbox", { name: "Email", exact: true })
+        .or(page.getByText(/isn.t configured on this site yet/)),
+    ).toBeVisible();
 
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("main")).toHaveCount(1);
@@ -91,18 +111,27 @@ test.describe("axe scan and landmarks: admin login", () => {
 });
 
 // True when the focused element has an indicator a person can see: an outline
-// that is not none or transparent, or a box-shadow ring.
+// that is not none or transparent, or a box-shadow ring that appears only while
+// it has focus (the same element, blurred, has no such shadow).
 async function hasVisibleFocusIndicator(page: Page): Promise<boolean> {
   return page.evaluate(() => {
-    const el = document.activeElement;
+    const el = document.activeElement as HTMLElement | null;
     if (!el || el === document.body) return false;
+    const shadowOf = (node: HTMLElement) => getComputedStyle(node).boxShadow;
     const style = getComputedStyle(el);
     const outlineShown =
       style.outlineStyle !== "none" &&
       parseFloat(style.outlineWidth) > 0 &&
       style.outlineColor !== "rgba(0, 0, 0, 0)" &&
       style.outlineColor !== "transparent";
-    return outlineShown || style.boxShadow !== "none";
+    if (outlineShown) return true;
+    const focusedShadow = shadowOf(el);
+    if (focusedShadow === "none") return false;
+    // Compare with the blurred state, then give focus back.
+    el.blur();
+    const blurredShadow = shadowOf(el);
+    el.focus();
+    return focusedShadow !== blurredShadow;
   });
 }
 
@@ -164,9 +193,11 @@ test.describe("keyboard: home page", () => {
     await settled(page);
     const next = page.getByRole("button", { name: "Next review" });
     test.skip(
-      (await next.count()) === 0,
+      !IN_CI && (await next.count()) === 0,
       "The build has no published reviews, so there is no slider to test (e2e/seed.sql adds two in CI).",
     );
+    // In CI the two seeded reviews must be there.
+    await expect(next).toBeVisible();
 
     const previous = page.getByRole("button", { name: "Previous review" });
     const dots = page.getByRole("button", { name: /^Show review \d+ of \d+$/ });
@@ -252,9 +283,11 @@ test.describe("keyboard: gallery viewer", () => {
       .getByRole("button")
       .first();
     test.skip(
-      (await firstPhoto.count()) === 0,
+      !IN_CI && (await firstPhoto.count()) === 0,
       "The build has no gallery photos, so there is no viewer to test (e2e/seed.sql adds one in CI).",
     );
+    // In CI the seeded photo must be there.
+    await expect(firstPhoto).toBeVisible();
     const viewer = page.getByRole("dialog", { name: "Image viewer" });
 
     await expect(async () => {

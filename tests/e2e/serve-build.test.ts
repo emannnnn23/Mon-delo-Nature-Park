@@ -115,6 +115,25 @@ describe("resolveRequest", () => {
     }
   });
 
+  it("treats a .html rewrite destination as missing under cleanUrls, as Vercel does", () => {
+    // Vercel redirects /x.html to /x when cleanUrls is on, so a rewrite to
+    // "/__spa-fallback.html" served the 404 page for every admin page in
+    // production. The destination must be the clean path.
+    const htmlDestination: VercelConfig = {
+      ...config,
+      rewrites: [
+        { source: "/admin/:path*", destination: "/__spa-fallback.html" },
+      ],
+    };
+    expect(resolveRequest("/admin", htmlDestination, isFile)).toMatchObject({
+      type: "notFound",
+      status: 404,
+    });
+    for (const rule of config.rewrites ?? []) {
+      expect(rule.destination.endsWith(".html")).toBe(false);
+    }
+  });
+
   it("falls back to the 404 page when the rewrite target is missing", () => {
     expect(
       resolveRequest(

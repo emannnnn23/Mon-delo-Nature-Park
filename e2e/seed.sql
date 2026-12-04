@@ -19,3 +19,17 @@ select new_media.id,
        'Sample photo for the end-to-end tests.',
        false, true, 1, true
 from new_media;
+
+-- Two reviews so the home page renders its testimonial slider, which the
+-- keyboard checks in e2e/a11y.spec.ts need (supabase/seed.sql has none, by
+-- design: reviews are never made up). These rows exist in the CI database only
+-- and say so; they are not shown anywhere real.
+insert into public.testimonials
+  (author_name, quote, rating, source, is_published, sort_order)
+values
+  ('End-to-end test A',
+   'Placeholder review used only by the end-to-end tests.',
+   5, 'direct', true, 1),
+  ('End-to-end test B',
+   'A second placeholder review used only by the end-to-end tests.',
+   5, 'direct', true, 2);

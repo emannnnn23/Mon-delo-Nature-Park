@@ -1,0 +1,28 @@
+name: Daily rebuild
+
+# Asks Vercel to build and deploy main again. The site is static, so pages
+# built from the database (the sitemap, new attraction pages) only refresh on a
+# build. docs/deployment.md explains why and how to set up the secret.
+on:
+  schedule:
+    # 19:00 UTC every day = 03:00 in Asia/Manila.
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    name: Trigger Vercel rebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the deploy hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::The VERCEL_DEPLOY_HOOK_URL secret is empty or missing. Add it under Settings > Secrets and variables > Actions (see docs/deployment.md)."
+            exit 1
+          fi
+          curl -fsS -X POST "$HOOK"

@@ -28,6 +28,7 @@ npm run format:check        # npm run format to fix
 npm test                    # Vitest, once
 npm run build               # static site into build/client
 npm run test:build          # checks the built site; run it after npm run build
+npm run test:e2e            # Playwright; CI runs it. Locally set E2E_CHROME=/usr/bin/google-chrome to use system Chrome
 npm run test:db             # pgTAP, needs the local Supabase stack
 npm run db:types            # regenerate src/types/database.ts from the local DB
 npx supabase db reset && npx supabase test db   # rebuild local DB from migrations + seed, then test it

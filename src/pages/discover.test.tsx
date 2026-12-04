@@ -144,6 +144,14 @@ describe("AttractionPage", () => {
     expect(screen.getByText("Sample")).toBeInTheDocument();
   });
 
+  it("sizes the cover photo by the hero height it is cropped to, not the screen width", () => {
+    renderDetail({ ...first, cover: image("cover") });
+    expect(screen.getByRole("img", { name: "Photo cover" })).toHaveAttribute(
+      "sizes",
+      "max(100vw, 96vh)",
+    );
+  });
+
   it("links back to Discover", () => {
     renderDetail(first);
     expect(

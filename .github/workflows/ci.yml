@@ -152,7 +152,7 @@ jobs:
       # Auth APIs the site and the admin login talk to.
       - name: Start local Supabase
         run: supabase start
-      - name: Check the seed and add the test photo
+      - name: Check the seed and add the test photo and reviews
         run: |
           count=$(psql -tA -c "select count(*) from public.attractions where kind = 'experience' and is_published and is_sample")
           if [ "$count" != "4" ]; then
@@ -160,6 +160,14 @@ jobs:
             exit 1
           fi
           psql -v ON_ERROR_STOP=1 -f e2e/seed.sql
+          # The keyboard checks in e2e/a11y.spec.ts need these; fail here, with
+          # a clear message, if the extra seed did not produce them.
+          reviews=$(psql -tA -c "select count(*) from public.testimonials where is_published")
+          photos=$(psql -tA -c "select count(*) from public.gallery_images where is_published")
+          if [ "$reviews" -lt 1 ] || [ "$photos" -lt 1 ]; then
+            echo "Expected at least 1 published testimonial and 1 published gallery image after e2e/seed.sql, found $reviews and $photos" >&2
+            exit 1
+          fi
       # The local keys are not secrets, but they are still kept out of the log.
       - name: Read the local API URL and anon key
         run: |

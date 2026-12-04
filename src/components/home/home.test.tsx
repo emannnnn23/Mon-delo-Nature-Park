@@ -193,7 +193,10 @@ describe("Hero", () => {
     expect(img.getAttribute("srcset")).toBe(
       "/images/hero/hero-bay-480.webp 480w, /images/hero/hero-bay-960.webp 960w, /images/hero/hero-bay-1600.webp 1600w, /images/hero/hero-bay-1947.webp 1947w",
     );
-    expect(img).toHaveAttribute("sizes", "100vw");
+    expect(img).toHaveAttribute(
+      "sizes",
+      "(min-width: 1024px) max(100vw, 212vh, 1349.4px), max(100vw, 241svh, 1349.4px)",
+    );
     expect(img).toHaveAttribute("fetchpriority", "high");
     expect(img).not.toHaveAttribute("loading", "lazy");
     expect(img).toHaveStyle({ objectPosition: "58% 55%" });

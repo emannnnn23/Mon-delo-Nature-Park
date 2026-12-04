@@ -37,9 +37,7 @@ where email = '<email>';
 
 ## 4. Test the login
 
-The `/admin` area is built in Phase 3. Once it is deployed:
-
-1. Open `/admin/login` on the site.
+1. Open `/admin/login` on the live site (https://mondelos-nature-park.vercel.app/admin/login).
 2. Sign in with the email and password from step 2.
 3. You should land on the admin dashboard. If you see "not authorized", check the profile row from step 3.
 
@@ -92,5 +90,12 @@ Run these once after the developer pushes the migrations to the project.
 
 1. In **SQL Editor**, run `select park_name, address_line from public.site_settings;`. Expected: exactly 1 row. The migration creates it; if it is missing, the push did not finish.
 2. For the demo content (sample sections, experiences, attractions and gallery categories), run the contents of `supabase/seed.sql` once in the **SQL Editor**. Do not run it twice: it inserts rows.
-3. Open **Advisors** → **Security Advisor**. These warnings are expected and accepted: `public.is_admin` and `public.submit_contact_message` are security-definer functions executable by anon/authenticated. `is_admin` runs inside the public read policies, and the contact function is the only public write path. Any other warning needs a look.
+3. Open **Advisors** → **Security Advisor**. Expect 0 errors and only the accepted security-definer warnings for `public.is_admin` and `public.submit_contact_message`. Why they are accepted is in [`deployment.md`](deployment.md) section 8. Any other warning needs a look.
 4. Check ownership with `select tablename, tableowner from pg_tables where schemaname = 'public';`. Every table should be owned by `postgres`, and so should the functions (`select proname, proowner::regrole from pg_proc where pronamespace = 'public'::regnamespace;`).
+
+## 8. Site URL and redirect URLs (once per project, and when the domain changes)
+
+1. Go to **Authentication** → **URL Configuration**.
+2. Set **Site URL** to the live address: `https://mondelos-nature-park.vercel.app`.
+3. Under **Redirect URLs**, add `https://mondelos-nature-park.vercel.app/admin/**`.
+4. Save. When a custom domain is added, repeat with the new address (see [`deployment.md`](deployment.md) section 10).

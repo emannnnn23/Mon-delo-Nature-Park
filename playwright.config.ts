@@ -20,6 +20,12 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: "retain-on-failure",
+    // Optional: run a locally installed Chrome instead of Playwright's own
+    // Chromium (for example E2E_CHROME=/usr/bin/google-chrome). CI leaves it
+    // unset and uses the Chromium that `playwright install` downloads.
+    ...(process.env.E2E_CHROME
+      ? { launchOptions: { executablePath: process.env.E2E_CHROME } }
+      : {}),
   },
   projects: [
     {

@@ -1,4 +1,25 @@
-import { buildSrcSet, pickFallbackSrc } from "./imageVariants";
+import { buildSrcSet, coverSizes, pickFallbackSrc } from "./imageVariants";
+
+describe("coverSizes", () => {
+  it("reports the width a wide photo renders at in a tall cover box", () => {
+    expect(coverSizes({ width: 1947, height: 808 }, { vh: 60 })).toBe(
+      "max(100vw, 144.6vh)",
+    );
+  });
+
+  it("adds the minimum-height floor and a custom unit", () => {
+    expect(
+      coverSizes(
+        { width: 1200, height: 800 },
+        { vh: 100, unit: "svh", minPx: 560 },
+      ),
+    ).toBe("max(100vw, 150svh, 840px)");
+  });
+
+  it("falls back to 100vw for a photo with no size", () => {
+    expect(coverSizes({ width: 0, height: 0 }, { vh: 60 })).toBe("100vw");
+  });
+});
 
 describe("buildSrcSet", () => {
   it("orders widths ascending", () => {

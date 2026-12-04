@@ -226,6 +226,23 @@ describe("Logo", () => {
     ).toBeInTheDocument();
   });
 
+  // WCAG 2.5.3: a link labelled "<name>, home" (as the header's logo link is)
+  // must contain the words it shows, so the wordmark's text has to read as the
+  // whole name, with a space between its two lines.
+  it.each([
+    [undefined, "Mondelos Nature Park"],
+    ["Mondelos Eco Park", "Mondelos Eco Park"],
+    ["Mondelos", "Mondelos"],
+  ])(
+    "shows text that a link labelled with the name contains (%s)",
+    (name, shown) => {
+      const { container } = render(<Logo name={name} />);
+      const visible = (container.textContent ?? "").trim().toLowerCase();
+      expect(visible).toBe(shown.toLowerCase());
+      expect(`${shown}, home`.toLowerCase()).toContain(visible);
+    },
+  );
+
   it("has an accessible name", () => {
     render(<Logo tone="dark" />);
     expect(

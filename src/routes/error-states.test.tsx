@@ -466,7 +466,9 @@ describe("admin skeleton: retry", () => {
     );
     expect(rows()).toHaveLength(0);
     // The error heading takes focus as soon as the panel appears.
-    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 })).toHaveFocus(),
+    );
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(rows()).toHaveLength(3));

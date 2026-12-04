@@ -353,6 +353,20 @@ describe("getHomeContent", () => {
     expect(home.testimonials).toHaveLength(1);
   });
 
+  it("selects the cover but not the gallery images for the home cards", async () => {
+    const fake = homeFake();
+    await getHomeContent(fake.client);
+    const queries = forTable(fake.queries, "attractions");
+    expect(queries).toHaveLength(2);
+    for (const q of queries) {
+      const select = q.calls.find((c) => c.op === "select")?.args[0] as string;
+      expect(select).toContain(
+        "cover:media!attractions_cover_media_id_fkey(*)",
+      );
+      expect(select).not.toContain("attraction_images");
+    }
+  });
+
   it("caps featured attractions and gallery images with the shared constants", async () => {
     const many = Array.from({ length: 10 }, (_, i) =>
       attractionRow(`a${i}`, "attraction", { is_featured: true }),
@@ -408,15 +422,6 @@ describe("getDiscoverContent", () => {
         data: [
           attractionRow("falls", "attraction", {
             cover: media("c1"),
-            images: [
-              {
-                id: "ai1",
-                caption: "x",
-                sort_order: 0,
-                created_at: "x",
-                image: media("i1"),
-              },
-            ],
           }),
           attractionRow("garden", "experience"),
         ],
@@ -427,35 +432,36 @@ describe("getDiscoverContent", () => {
     expect(discover.intro?.heading).toBe("Discover the Park");
     expect(discover.attractions.map((a) => a.slug)).toEqual(["falls"]);
     expect(discover.experiences.map((a) => a.slug)).toEqual(["garden"]);
-    expect(discover.attractions[0].images[0].id).toBe("ai1");
+    expect(discover.attractions[0].images).toEqual([]);
     expect(discover.attractions[0].cover?.id).toBe("c1");
 
     for (const q of fake.queries) expectPublishedAndOrdered(q);
     const [att] = forTable(fake.queries, "attractions");
     const select = att.calls.find((c) => c.op === "select")?.args[0] as string;
     expect(select).toContain("cover:media!attractions_cover_media_id_fkey(*)");
-    expect(select).toContain("attraction_images");
     const [sec] = forTable(fake.queries, "page_sections");
     expect(has(sec, "eq", "page", "home")).toBe(true);
     expect(has(sec, "eq", "key", "discover")).toBe(true);
   });
 
-  it("orders embedded attraction images by sort_order then created_at", async () => {
+  it("does not select the gallery images of the cards, only the cover", async () => {
     const fake = makeFake({
       page_sections: { data: [], error: null },
       attractions: { data: [], error: null },
     });
     await getDiscoverContent(fake.client);
     const [att] = forTable(fake.queries, "attractions");
-    const embedded = att.calls
-      .filter(
+    const select = att.calls.find((c) => c.op === "select")?.args[0] as string;
+    expect(select).toContain("cover:media!attractions_cover_media_id_fkey(*)");
+    expect(select).not.toContain("attraction_images");
+    expect(
+      att.calls.some(
         (c) =>
           c.op === "order" &&
           (c.args[1] as { referencedTable?: string } | undefined)
             ?.referencedTable === "attraction_images",
-      )
-      .map((c) => c.args[0]);
-    expect(embedded).toEqual(["sort_order", "created_at"]);
+      ),
+    ).toBe(false);
   });
 });
 

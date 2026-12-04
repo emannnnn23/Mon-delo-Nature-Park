@@ -38,8 +38,8 @@ describe("vercel.json static build", () => {
 describe("vercel.json rewrites", () => {
   it("sends only the admin and attraction pages to the SPA fallback", () => {
     expect(rewrites).toEqual([
-      { source: "/admin/:path*", destination: "/__spa-fallback.html" },
-      { source: "/discover/:slug", destination: "/__spa-fallback.html" },
+      { source: "/admin/:path*", destination: "/__spa-fallback" },
+      { source: "/discover/:slug", destination: "/__spa-fallback" },
     ]);
   });
 

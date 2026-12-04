@@ -147,9 +147,19 @@ export function resolveRequest(pathname, config, isFile) {
   for (const rule of config.rewrites ?? []) {
     if (!sourceToRegExp(rule.source).test(pathname)) continue;
     const destination = rule.destination.replace(/^\//, "");
-    return isFile(destination)
-      ? { type: "file", file: destination, status: 200 }
-      : notFound;
+    // With cleanUrls, Vercel does not serve a `.html` path directly (it
+    // redirects it), so a rewrite to `/x.html` ends in the 404 page there.
+    // Mirror that, and resolve the destination like any clean path.
+    if (config.cleanUrls && destination.endsWith(".html")) return notFound;
+    for (const candidate of [
+      destination,
+      `${destination}.html`,
+      `${destination}/index.html`,
+    ]) {
+      if (isFile(candidate))
+        return { type: "file", file: candidate, status: 200 };
+    }
+    return notFound;
   }
   return notFound;
 }

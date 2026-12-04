@@ -394,7 +394,7 @@ describe.skipIf(!built)("build output", () => {
       expect(sources).toContain("/admin/:path*");
       expect(sources).toContain("/discover/:slug");
       for (const r of rewrites) {
-        expect(r.destination).toBe("/__spa-fallback.html");
+        expect(r.destination).toBe("/__spa-fallback");
       }
       expect(existsSync(join(BUILD_DIR, "__spa-fallback.html"))).toBe(true);
     });

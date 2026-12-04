@@ -113,7 +113,7 @@ When the project was imported, Vercel picked its **React Router** framework pres
 - unknown paths such as `/definitely-not-here` answered `200` with the app shell instead of the real 404 page, and
 - `/discover/<a-new-slug>` answered `404` instead of loading through the fallback.
 
-The fix is in `vercel.json`, so it survives a re-import or a changed project setting: `"framework": null`, `"buildCommand": "npm run build"` and `"outputDirectory": "build/client"`. The site is plain static files plus the rewrites for `/admin/*` and `/discover/:slug` to `/__spa-fallback.html`. `scripts/vercel-headers.test.ts` fails if any of these keys is removed.
+The fix is in `vercel.json`, so it survives a re-import or a changed project setting: `"framework": null`, `"buildCommand": "npm run build"` and `"outputDirectory": "build/client"`. The site is plain static files plus the rewrites for `/admin/*` and `/discover/:slug` to `/__spa-fallback` (the clean path: with `cleanUrls`, Vercel redirects `.html` paths, so a rewrite to `/__spa-fallback.html` ends in the 404 page). `scripts/vercel-headers.test.ts` fails if any of these keys is removed.
 
 Do not install `@vercel/react-router` or switch the project to server-side rendering. If routing ever looks wrong again, check Vercel → **Settings → Build and Deployment** for a Framework Preset other than "Other", and make sure `vercel.json` still has the three keys above.
 
